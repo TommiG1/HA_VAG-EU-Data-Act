@@ -18,7 +18,11 @@ from custom_components.cupra_eu_data_act.const import (
     DOMAIN,
 )
 from custom_components.cupra_eu_data_act.coordinator import EudaCoordinator
-from custom_components.cupra_eu_data_act.data import CuratedSensor, Dataset
+from custom_components.cupra_eu_data_act.data import (
+    CURATED_SENSORS_DOTTED,
+    CuratedSensor,
+    Dataset,
+)
 from custom_components.cupra_eu_data_act.entity import EudaEntity
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -186,6 +190,28 @@ def test_curated_sensor_transforms_and_special_values(hass) -> None:
     assert plain.native_value == "ENUM_VALUE"
     coordinator.data = {}
     assert plain.native_value == "ENUM_VALUE"
+
+
+def test_primary_range_keeps_miles_when_unit_field_missing(hass) -> None:
+    """Raval (#91): silent companion unit must not flip curated range to km."""
+    primary = next(
+        s for s in CURATED_SENSORS_DOTTED if s.field_name == "value_of_the_primary_range"
+    )
+    entry, coordinator = _entry_and_coordinator(
+        hass,
+        _payload(
+            ("value_of_the_primary_range", 146),
+            ("estimatedcruisingrangeprimary.unit", "MILES"),
+        ),
+    )
+    entity = sensor.EudaCuratedSensor(coordinator, primary)
+    assert entity.native_unit_of_measurement == "mi"
+
+    # Later ZIP keeps the range value but drops the companion unit enum.
+    coordinator.data = Dataset.from_json(
+        _payload(("value_of_the_primary_range", 119))
+    ).points
+    assert entity.native_unit_of_measurement == "mi"
 
 
 def test_raw_and_special_sensor_empty_paths(hass) -> None:

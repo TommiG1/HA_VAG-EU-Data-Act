@@ -448,19 +448,31 @@ class EudaCuratedSensor(EudaEntity, SensorEntity):
     def _stable_dynamic_unit(
         self, resolved: str | None, *, pending_ok: bool
     ) -> str | None:
-        """Sticky unit with optional first-poll adoption while confirming."""
+        """Sticky unit with optional first-poll adoption while confirming.
+
+        Distance sensors expose the first resolved unit immediately
+        (``pending_ok``). A later snapshot that omits the companion ``*.unit``
+        field must keep that in-flight pending unit, otherwise HA briefly
+        falls back to the static ``km`` default and converts imperial values
+        (#91).
+        """
         stable = self._sticky_unit(resolved)
         if stable is not None:
             return stable
         if pending_ok and resolved is not None:
             return resolved
+        if pending_ok and resolved is None:
+            return self._pending_unit
         return None
 
     @property
     def native_unit_of_measurement(self) -> str | None:
         # When a companion unit field is declared (e.g. mileage.unit), resolve
         # the unit at runtime so miles vs km is reported correctly per vehicle;
-        # otherwise use the static curated unit.
+        # otherwise use the static curated unit. Always consult the sticky unit
+        # even when this snapshot omits the companion field (#91), otherwise a
+        # silent poll falls through to the static km default and imperial HA
+        # converts the unchanged number.
         cur = self._curated
         points = self.coordinator.data or {}
         unit_candidates: list[str] = []
@@ -470,33 +482,30 @@ class EudaCuratedSensor(EudaEntity, SensorEntity):
         if unit_candidates:
             resolver = UNIT_RESOLVERS.get(cur.unit_resolver, resolve_distance_unit)
             pending_ok = cur.unit_resolver == "distance"
+            resolved: str | None = None
             if cur.unit_fields and cur.unit_resolver == "distance":
                 resolved = resolve_distance_unit_from_companion_fields(
                     points, *unit_candidates
                 )
-                if resolved:
-                    unit = self._stable_dynamic_unit(resolved, pending_ok=pending_ok)
-                    if unit is not None:
-                        return unit
             else:
                 for field in unit_candidates:
                     dp = find_by_field(points, field)
                     if dp is None:
                         continue
-                    resolved = resolver(dp.value)
-                    if resolved:
-                        consider = resolved
-                        if cur.field_name in _CHARGE_RATE_FIELDS:
-                            value_dp = find_by_field(points, cur.field_name)
-                            if value_dp is None or not is_usable_reading(
-                                value_dp.value, cur.field_name
-                            ):
-                                consider = None
-                        unit = self._stable_dynamic_unit(
-                            consider, pending_ok=pending_ok
-                        )
-                        if unit is not None:
-                            return unit
+                    candidate = resolver(dp.value)
+                    if not candidate:
+                        continue
+                    resolved = candidate
+                    if cur.field_name in _CHARGE_RATE_FIELDS:
+                        value_dp = find_by_field(points, cur.field_name)
+                        if value_dp is None or not is_usable_reading(
+                            value_dp.value, cur.field_name
+                        ):
+                            resolved = None
+                    break
+            unit = self._stable_dynamic_unit(resolved, pending_ok=pending_ok)
+            if unit is not None:
+                return unit
         return cur.unit
 
 
@@ -526,7 +535,15 @@ class EudaRawSensor(EudaEntity, SensorEntity):
     def native_unit_of_measurement(self) -> str | None:
         if self._is_primary_range:
             resolved = resolve_primary_range_unit(self.coordinator.data or {})
-            return resolved or "km"
+            # Same sticky/pending rules as curated distance sensors (#91).
+            stable = self._sticky_unit(resolved)
+            if stable is not None:
+                return stable
+            if resolved is not None:
+                return resolved
+            if self._pending_unit is not None:
+                return self._pending_unit
+            return "km"
         return getattr(self, "_attr_native_unit_of_measurement", None)
 
     @property

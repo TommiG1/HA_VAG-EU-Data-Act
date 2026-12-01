@@ -1,5 +1,38 @@
 # Release notes
 
+## v0.6.55-beta.2 — Cupra Raval battery icon and range unit flip (#91)
+
+### Summary
+
+On Troon's new Cupra Raval (UK, miles) the curated battery icon stayed as a
+static `mdi:battery` instead of following the charge level, and the curated
+Electric range sensor flipped between mi and km while the raw estimated range
+stayed in miles. Diagnostics confirmed dotted layout with
+`estimatedcruisingrangeprimary.unit` and curated `value_of_the_primary_range`.
+
+### Changes
+
+- Remove static icon translations for `battery_state_report_soc` and
+  `state_of_charge` so Home Assistant's `device_class: battery` level icons
+  apply.
+- Add `estimatedcruisingrangeprimary.unit` to the primary-range unit chain
+  (before `mileage.unit`).
+- When a later snapshot omits the companion unit field, keep the last or
+  pending resolved unit instead of falling through to the static `km` default
+  (which made imperial HA convert the unchanged number).
+
+### Tests
+
+- Offline coverage for the new unit field, silent-unit sticky behaviour, and
+  range preference order. Pytest covers a Raval-style MILES then missing-unit
+  poll for curated primary range.
+
+### How to try
+
+HACS: enable **Show beta versions**, update to `0.6.55-beta.2`, restart Home
+Assistant. Check that Battery uses level icons and Electric range stays in
+miles on a UK Raval.
+
 ## v0.6.55-beta.1 — Separate “portal stopped delivering” repair, calmer stale notice (#90)
 
 ### Summary

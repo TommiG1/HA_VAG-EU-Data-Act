@@ -1826,7 +1826,10 @@ def main() -> int:
         """Inline gate matching EudaCuratedSensor.native_unit_of_measurement."""
         if curated.unit_fields and curated.unit_resolver == "distance":
             resolved = data.resolve_distance_unit_from_companion_fields(
-                pts, *curated.unit_fields
+                pts, *(
+                    ([curated.unit_field] if curated.unit_field else [])
+                    + list(curated.unit_fields)
+                ),
             )
         else:
             resolved = None
@@ -1839,6 +1842,8 @@ def main() -> int:
             return stable
         if resolved is not None:
             return resolved
+        if sticky._pending_unit is not None:
+            return sticky._pending_unit
         return curated.unit
 
     probe = _StickyUnitProbe()
@@ -1860,6 +1865,11 @@ def main() -> int:
         data.resolve_curated_distance_unit(mileage, ds_km_only.points),
         None,
     )
+    check(
+        "silent unit after MILES keeps pending mi (#91)",
+        _distance_sensor_unit(probe, ds_km_only.points, mileage),
+        "mi",
+    )
     primary = next(
         s for s in data.CURATED_SENSORS_DOTTED if s.field_name == "value_of_the_primary_range"
     )
@@ -1867,6 +1877,11 @@ def main() -> int:
         "primary range declares unit_fields",
         primary.unit_fields,
         data.PRIMARY_RANGE_UNIT_FIELDS,
+    )
+    check(
+        "primary range unit chain includes estimatedcruisingrangeprimary.unit",
+        "estimatedcruisingrangeprimary.unit" in data.PRIMARY_RANGE_UNIT_FIELDS,
+        True,
     )
     ds_range_mi = data.Dataset.from_json({"vin": "V", "user_id": "u", "Data": [
         {"key": "r1", "dataFieldName": "value", "value": "180",
@@ -1878,9 +1893,21 @@ def main() -> int:
         data.resolve_primary_range_unit(ds_range_mi.points),
         "mi",
     )
+    ds_raval = data.Dataset.from_json({"vin": "V", "user_id": "u", "Data": [
+        {"key": "r1", "dataFieldName": "value_of_the_primary_range", "value": "146"},
+        {"key": "r2", "dataFieldName": "estimatedcruisingrangeprimary.unit",
+         "value": "MILES"},
+    ]})
+    check(
+        "primary range unit from estimatedcruisingrangeprimary.unit (#91)",
+        data.resolve_primary_range_unit(ds_raval.points),
+        "mi",
+    )
     ds_range_km = data.Dataset.from_json({"vin": "V", "user_id": "u", "Data": [
         {"key": "r1", "dataFieldName": "value_of_the_primary_range", "value": "280"},
         {"key": "r2", "dataFieldName": "range.unit", "value": "KM"},
+        {"key": "r3", "dataFieldName": "estimatedcruisingrangeprimary.unit",
+         "value": "MILES"},
     ]})
     check(
         "primary range prefers range.unit",

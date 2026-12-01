@@ -872,7 +872,14 @@ def resolve_distance_unit(enum_value, default: str | None = None) -> str | None:
 
 # Companion fields tried in order when a range value has no dedicated *.unit
 # (e.g. ``value_of_the_primary_range`` normalized from a generic portal ``value``).
-PRIMARY_RANGE_UNIT_FIELDS: tuple[str, ...] = ("range.unit", "mileage.unit")
+# Raval/MEB dumps often carry ``estimatedcruisingrangeprimary.unit`` without
+# ``range.unit`` (#91); prefer that over ``mileage.unit`` so a missing odometer
+# unit enum cannot flip the range sensor back to the static km default.
+PRIMARY_RANGE_UNIT_FIELDS: tuple[str, ...] = (
+    "range.unit",
+    "estimatedcruisingrangeprimary.unit",
+    "mileage.unit",
+)
 
 
 def resolve_distance_unit_from_companion_fields(

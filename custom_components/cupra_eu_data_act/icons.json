@@ -39,9 +39,6 @@
       "battery_state_report_remaining_charging_time_complete": {
         "default": "mdi:battery"
       },
-      "battery_state_report_soc": {
-        "default": "mdi:battery"
-      },
       "bcam_activation": {
         "default": "mdi:battery-heart"
       },
@@ -296,9 +293,6 @@
       },
       "slope_consumption_values_descent_slope_consumption_physical_value": {
         "default": "mdi:car-info"
-      },
-      "state_of_charge": {
-        "default": "mdi:battery"
       },
       "tyre_pressure_actual_front_left": {
         "default": "mdi:car-tire-alert"
