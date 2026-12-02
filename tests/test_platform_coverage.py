@@ -192,26 +192,36 @@ def test_curated_sensor_transforms_and_special_values(hass) -> None:
     assert plain.native_value == "ENUM_VALUE"
 
 
-def test_primary_range_keeps_miles_when_unit_field_missing(hass) -> None:
-    """Raval (#91): silent companion unit must not flip curated range to km."""
+def test_primary_range_uses_own_unit_not_other_cluster(hass) -> None:
+    """Raval (#91): generic range value is km while sibling fields are miles."""
     primary = next(
         s for s in CURATED_SENSORS_DOTTED if s.field_name == "value_of_the_primary_range"
     )
-    entry, coordinator = _entry_and_coordinator(
-        hass,
-        _payload(
-            ("value_of_the_primary_range", 146),
-            ("estimatedcruisingrangeprimary.unit", "MILES"),
-        ),
-    )
+    raval = {
+        "vin": VIN,
+        "user_id": "u",
+        "Data": [
+            {"key": "0ca40e18-0564-3eda-bcc0-7aee9ef44f04",
+             "dataFieldName": "value", "value": "179"},
+            {"key": "8d508462-17e7-3027-8980-cbbbc86d9496",
+             "dataFieldName": "unit", "value": "KM"},
+            {"key": "a270f8d2-266d-378b-b7e7-b41d77f1dcc7",
+             "dataFieldName": "estimatedcruisingrangeprimary.unit", "value": "MILES"},
+            {"key": "bafabdff-671e-331f-825d-d193cd397c5d",
+             "dataFieldName": "mileage.unit", "value": "MILES"},
+        ],
+    }
+    entry, coordinator = _entry_and_coordinator(hass, raval)
     entity = sensor.EudaCuratedSensor(coordinator, primary)
-    assert entity.native_unit_of_measurement == "mi"
+    assert entity.native_value == 179
+    assert entity.native_unit_of_measurement == "km"
+    assert entity.native_unit_of_measurement == "km"
 
-    # Later ZIP keeps the range value but drops the companion unit enum.
+    # A later poll without any unit field keeps the last unit, no flip.
     coordinator.data = Dataset.from_json(
-        _payload(("value_of_the_primary_range", 119))
+        {"vin": VIN, "user_id": "u", "Data": [raval["Data"][0]]}
     ).points
-    assert entity.native_unit_of_measurement == "mi"
+    assert entity.native_unit_of_measurement == "km"
 
 
 def test_raw_and_special_sensor_empty_paths(hass) -> None:

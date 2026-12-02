@@ -121,6 +121,9 @@ _ENUM_TOKEN_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
 # entity from the dictionary description instead.
 _GENERIC_FIELD_NAMES = {"value", "state", "unit", "is_set", "type", "id"}
 
+# Normalized name of the bare ``unit`` that belongs to ``value_of_the_primary_range``.
+PRIMARY_RANGE_OWN_UNIT_FIELD = "value_of_the_primary_range.unit"
+
 # Portal field-name aliases: same semantic field, different name on some models
 # (e.g. Cupra Terramar PHEV flat format — issue #18).
 _FIELD_ALIASES: dict[str, str] = {
@@ -151,6 +154,11 @@ def normalize_field_name(field_name: str, description: str | None) -> str:
     desc = description.strip().lower()
     if "primary range" in desc:
         return "value_of_the_primary_range"
+    # The only bare ``unit`` that documents a DistanceUnit enum is the companion
+    # of the bare primary-range ``value`` (#91). Cars like the Cupra Raval send
+    # that range in km while ``estimatedcruisingrangeprimary.*`` is in miles.
+    if field_name.lower() == "unit" and "distanceunit" in desc.replace(" ", ""):
+        return PRIMARY_RANGE_OWN_UNIT_FIELD
     return _FIELD_ALIASES.get(field_name, field_name)
 
 
@@ -872,12 +880,11 @@ def resolve_distance_unit(enum_value, default: str | None = None) -> str | None:
 
 # Companion fields tried in order when a range value has no dedicated *.unit
 # (e.g. ``value_of_the_primary_range`` normalized from a generic portal ``value``).
-# Raval/MEB dumps often carry ``estimatedcruisingrangeprimary.unit`` without
-# ``range.unit`` (#91); prefer that over ``mileage.unit`` so a missing odometer
-# unit enum cannot flip the range sensor back to the static km default.
+# The value's own bare ``unit`` comes first (#91): ``estimatedcruisingrangeprimary.unit``
+# describes a different value and must not be used here (Raval: km vs miles).
 PRIMARY_RANGE_UNIT_FIELDS: tuple[str, ...] = (
+    PRIMARY_RANGE_OWN_UNIT_FIELD,
     "range.unit",
-    "estimatedcruisingrangeprimary.unit",
     "mileage.unit",
 )
 

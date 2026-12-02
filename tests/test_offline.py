@@ -1879,9 +1879,12 @@ def main() -> int:
         data.PRIMARY_RANGE_UNIT_FIELDS,
     )
     check(
-        "primary range unit chain includes estimatedcruisingrangeprimary.unit",
-        "estimatedcruisingrangeprimary.unit" in data.PRIMARY_RANGE_UNIT_FIELDS,
-        True,
+        "primary range own unit comes first, other cluster unit excluded (#91)",
+        (
+            data.PRIMARY_RANGE_UNIT_FIELDS[0],
+            "estimatedcruisingrangeprimary.unit" in data.PRIMARY_RANGE_UNIT_FIELDS,
+        ),
+        ("value_of_the_primary_range.unit", False),
     )
     ds_range_mi = data.Dataset.from_json({"vin": "V", "user_id": "u", "Data": [
         {"key": "r1", "dataFieldName": "value", "value": "180",
@@ -1893,15 +1896,27 @@ def main() -> int:
         data.resolve_primary_range_unit(ds_range_mi.points),
         "mi",
     )
+    # Cupra Raval (#91): generic value/unit in km, estimatedcruisingrangeprimary
+    # and mileage in miles. Real dictionary UUIDs so normalization applies.
     ds_raval = data.Dataset.from_json({"vin": "V", "user_id": "u", "Data": [
-        {"key": "r1", "dataFieldName": "value_of_the_primary_range", "value": "146"},
-        {"key": "r2", "dataFieldName": "estimatedcruisingrangeprimary.unit",
-         "value": "MILES"},
+        {"key": "0ca40e18-0564-3eda-bcc0-7aee9ef44f04", "dataFieldName": "value",
+         "value": "179"},
+        {"key": "8d508462-17e7-3027-8980-cbbbc86d9496", "dataFieldName": "unit",
+         "value": "KM"},
+        {"key": "a270f8d2-266d-378b-b7e7-b41d77f1dcc7",
+         "dataFieldName": "estimatedcruisingrangeprimary.unit", "value": "MILES"},
+        {"key": "bafabdff-671e-331f-825d-d193cd397c5d",
+         "dataFieldName": "mileage.unit", "value": "MILES"},
     ]})
     check(
-        "primary range unit from estimatedcruisingrangeprimary.unit (#91)",
+        "bare DistanceUnit unit normalized (#91)",
+        ds_raval.points["8d508462-17e7-3027-8980-cbbbc86d9496"].field_name,
+        "value_of_the_primary_range.unit",
+    )
+    check(
+        "Raval primary range stays km despite mile fields (#91)",
         data.resolve_primary_range_unit(ds_raval.points),
-        "mi",
+        "km",
     )
     ds_range_km = data.Dataset.from_json({"vin": "V", "user_id": "u", "Data": [
         {"key": "r1", "dataFieldName": "value_of_the_primary_range", "value": "280"},
@@ -1910,7 +1925,7 @@ def main() -> int:
          "value": "MILES"},
     ]})
     check(
-        "primary range prefers range.unit",
+        "primary range ignores estimatedcruisingrangeprimary.unit",
         data.resolve_primary_range_unit(ds_range_km.points),
         "km",
     )

@@ -1,5 +1,37 @@
 # Release notes
 
+## v0.6.55-beta.3 — Cupra Raval range shown in the wrong unit (#91)
+
+### Summary
+
+Beta.2 kept the curated Electric range in one unit, but the wrong one on the
+Cupra Raval. The generic range value (`Value of the primary range`) arrives in
+km together with its own bare `unit` field, while `estimatedcruisingrangeprimary`
+and `mileage` are in miles. Beta.2 took the unit from
+`estimatedcruisingrangeprimary.unit`, so 111 km was labelled as 111 mi and
+Home Assistant displayed 179.
+
+### Changes
+
+- The bare `unit` field documented as `DistanceUnit` is now recognised as the
+  companion of the primary range value (`value_of_the_primary_range.unit`) and
+  is tried first.
+- `estimatedcruisingrangeprimary.unit` is no longer used for this sensor. It
+  describes a different value. `range.unit` and `mileage.unit` stay as
+  fallbacks.
+- The sticky unit behaviour from beta.2 stays, so a snapshot without a unit
+  field does not flip the unit.
+
+### Tests
+
+- Raval-shaped dataset with real dictionary keys: range in km next to
+  mile fields stays `km`, and a later poll without any unit keeps it.
+
+### How to try
+
+HACS: enable **Show beta versions**, update to `0.6.55-beta.3`, restart Home
+Assistant. Electric range should match the car in your unit system.
+
 ## v0.6.55-beta.2 — Cupra Raval battery icon and range unit flip (#91)
 
 ### Summary
