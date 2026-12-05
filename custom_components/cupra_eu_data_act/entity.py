@@ -7,7 +7,12 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .brands import DEFAULT_BRAND, get_brand
 from .const import CONF_BRAND, CONF_NICKNAME, DOMAIN
 from .coordinator import EudaCoordinator
-from .data import is_sentinel, sticky
+from .data import (
+    is_sentinel,
+    resolve_primary_range_fallback_unit,
+    resolve_primary_range_own_unit,
+    sticky,
+)
 
 
 class EudaEntity(CoordinatorEntity[EudaCoordinator]):
@@ -21,6 +26,9 @@ class EudaEntity(CoordinatorEntity[EudaCoordinator]):
         self._last_resolved_unit: str | None = None
         self._unit_confirm_count = 0
         self._pending_unit: str | None = None
+        self._unit_snapshot_id: int | None = None
+        self._unit_snapshot_result: str | None = None
+        self._primary_range_own_unit_established = False
         vin = coordinator.vin
         name = coordinator.entry.data.get(CONF_NICKNAME) or vin
         brand = get_brand(coordinator.entry.data.get(CONF_BRAND, DEFAULT_BRAND))
@@ -71,6 +79,18 @@ class EudaEntity(CoordinatorEntity[EudaCoordinator]):
         self, resolved: str | None, *, confirm_required: int = 2
     ) -> str | None:
         """Return a stable unit, adopting changes only after consecutive confirmation."""
+        snapshot = self.coordinator.data
+        snap_id = id(snapshot) if snapshot is not None else None
+        if snap_id != self._unit_snapshot_id:
+            self._unit_snapshot_id = snap_id
+            self._unit_snapshot_result = self._advance_sticky_unit(
+                resolved, confirm_required=confirm_required
+            )
+        return self._unit_snapshot_result
+
+    def _advance_sticky_unit(
+        self, resolved: str | None, *, confirm_required: int = 2
+    ) -> str | None:
         if resolved is None:
             return self._last_resolved_unit
         if resolved == self._last_resolved_unit:
@@ -87,6 +107,16 @@ class EudaEntity(CoordinatorEntity[EudaCoordinator]):
             self._unit_confirm_count = 0
             self._pending_unit = None
         return self._last_resolved_unit
+
+    def _primary_range_distance_unit(self, points: dict) -> str | None:
+        """Resolve primary-range unit; lock to own field once it has appeared (#91)."""
+        own = resolve_primary_range_own_unit(points)
+        if own is not None:
+            self._primary_range_own_unit_established = True
+            return own
+        if self._primary_range_own_unit_established:
+            return None
+        return resolve_primary_range_fallback_unit(points)
 
     def _filtered(self, value, field_name: str | None = None):
         """Drop portal sentinels then apply sticky semantics.

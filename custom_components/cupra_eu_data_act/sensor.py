@@ -43,7 +43,6 @@ from .data import (
     maintenance_due_datetime,
     resolve_distance_unit,
     resolve_distance_unit_from_companion_fields,
-    resolve_primary_range_unit,
     scale_charge_rate_to_per_hour,
     shorten_enum_label,
     sum_fallback_reading,
@@ -483,7 +482,12 @@ class EudaCuratedSensor(EudaEntity, SensorEntity):
             resolver = UNIT_RESOLVERS.get(cur.unit_resolver, resolve_distance_unit)
             pending_ok = cur.unit_resolver == "distance"
             resolved: str | None = None
-            if cur.unit_fields and cur.unit_resolver == "distance":
+            if (
+                cur.field_name == "value_of_the_primary_range"
+                and cur.unit_resolver == "distance"
+            ):
+                resolved = self._primary_range_distance_unit(points)
+            elif cur.unit_fields and cur.unit_resolver == "distance":
                 resolved = resolve_distance_unit_from_companion_fields(
                     points, *unit_candidates
                 )
@@ -534,8 +538,8 @@ class EudaRawSensor(EudaEntity, SensorEntity):
     @property
     def native_unit_of_measurement(self) -> str | None:
         if self._is_primary_range:
-            resolved = resolve_primary_range_unit(self.coordinator.data or {})
-            # Same sticky/pending rules as curated distance sensors (#91).
+            points = self.coordinator.data or {}
+            resolved = self._primary_range_distance_unit(points)
             stable = self._sticky_unit(resolved)
             if stable is not None:
                 return stable

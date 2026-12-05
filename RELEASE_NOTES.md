@@ -1,5 +1,36 @@
 # Release notes
 
+## v0.6.55-beta.4 — Cupra Raval range no longer flips when own unit is missing (#91)
+
+### Summary
+
+On Troon's Cupra Raval, Electric range still jumped between mi and km on
+beta.3. The portal value is in km with its own bare `unit` field, but some
+ZIPs omit that field while still sending `mileage.unit` as miles. Beta.3 then
+fell back to mileage, labelled the km number as miles, and Home Assistant
+showed the wrong figure (including during overnight charge).
+
+### Changes
+
+- Once `value_of_the_primary_range.unit` has been seen, later polls keep that
+  unit even when the own field is missing. `range.unit` and `mileage.unit` are
+  only used before the own field ever appears.
+- Sticky unit confirmation counts once per coordinator snapshot, not on every
+  property read, so HA re-reading the same poll cannot flip the unit early.
+
+### Tests
+
+- Raval sequence with own unit then mileage-only polls stays `km`, including
+  three property reads per snapshot. Cars that only ever send
+  `mileage.unit=MILES` still resolve to `mi`.
+
+### How to try
+
+HACS: enable **Show beta versions**, update to `0.6.55-beta.4`, restart Home
+Assistant. Electric range should stay steady in the car's unit; if anything
+still looks off, the raw `unit` sensor next to "Value of the primary range"
+or a redacted diagnostics export would help.
+
 ## v0.6.55-beta.3 — Cupra Raval range shown in the wrong unit (#91)
 
 ### Summary

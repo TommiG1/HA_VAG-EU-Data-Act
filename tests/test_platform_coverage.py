@@ -130,9 +130,12 @@ def test_base_entity_sticky_filter_and_units(hass) -> None:
     assert entity._sticky_monotonic(now) == now
     assert entity._sticky_monotonic(now - timedelta(days=1)) == now
     assert entity._sticky_unit(None) is None
+    coordinator.data = {}
     assert entity._sticky_unit("km") is None
+    coordinator.data = {"snap": 1}
     assert entity._sticky_unit("km") == "km"
     assert entity._sticky_unit("km") == "km"
+    coordinator.data = {"snap": 2}
     assert entity._sticky_unit("mi") == "km"
     assert entity._filtered(12, "mileage") == 12
     assert entity._filtered(4294967295, "mileage") == 12
@@ -224,6 +227,59 @@ def test_primary_range_uses_own_unit_not_other_cluster(hass) -> None:
     assert entity.native_unit_of_measurement == "km"
 
 
+def test_primary_range_own_unit_locks_against_mileage_fallback(hass) -> None:
+    """Raval (#91): after KM own unit, missing own field must not use mileage.unit."""
+    primary = next(
+        s for s in CURATED_SENSORS_DOTTED if s.field_name == "value_of_the_primary_range"
+    )
+    v_dp = {
+        "key": "0ca40e18-0564-3eda-bcc0-7aee9ef44f04",
+        "dataFieldName": "value",
+        "value": "105",
+    }
+    u_dp = {
+        "key": "8d508462-17e7-3027-8980-cbbbc86d9496",
+        "dataFieldName": "unit",
+        "value": "KM",
+    }
+    m_dp = {
+        "key": "bafabdff-671e-331f-825d-d193cd397c5d",
+        "dataFieldName": "mileage.unit",
+        "value": "MILES",
+    }
+
+    def _payload(*rows):
+        return {"vin": VIN, "user_id": "u", "Data": list(rows)}
+
+    sequences = [
+        (v_dp, u_dp, m_dp),
+        (v_dp, m_dp),
+        (v_dp, m_dp),
+        (v_dp, m_dp),
+        (v_dp, u_dp, m_dp),
+    ]
+    entry, coordinator = _entry_and_coordinator(hass, _payload(v_dp, u_dp, m_dp))
+    entity = sensor.EudaCuratedSensor(coordinator, primary)
+
+    for rows in sequences:
+        coordinator.data = Dataset.from_json(_payload(*rows)).points
+        for _ in range(3):
+            assert entity.native_unit_of_measurement == "km"
+
+
+def test_sticky_unit_advances_once_per_coordinator_snapshot(hass) -> None:
+    entry, coordinator = _entry_and_coordinator(hass, _payload(("mileage.value", 10)))
+    entity = EudaEntity(coordinator)
+    coordinator.data = {"poll": 1}
+    entity._sticky_unit("km")
+    entity._sticky_unit("km")
+    assert entity._unit_confirm_count == 1
+    coordinator.data = {"poll": 2}
+    entity._sticky_unit("km")
+    assert entity._unit_confirm_count == 0
+    assert entity._last_resolved_unit == "km"
+
+
 def test_raw_and_special_sensor_empty_paths(hass) -> None:
     entry, coordinator = _entry_and_coordinator(
         hass, _payload(("value_of_the_primary_range", 42), ("range.unit", "MILES"))
@@ -304,6 +360,7 @@ def test_curated_special_sources_values_and_units(hass) -> None:
     )
     assert rate.native_value == 120
     assert rate.native_unit_of_measurement is None
+    coordinator.data = dict(coordinator.data)
     assert rate.native_unit_of_measurement == "km/h"
 
     remaining = sensor.EudaCuratedSensor(

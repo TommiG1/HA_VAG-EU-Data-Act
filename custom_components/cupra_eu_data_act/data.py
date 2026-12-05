@@ -887,6 +887,37 @@ PRIMARY_RANGE_UNIT_FIELDS: tuple[str, ...] = (
     "range.unit",
     "mileage.unit",
 )
+PRIMARY_RANGE_FALLBACK_UNIT_FIELDS: tuple[str, ...] = (
+    "range.unit",
+    "mileage.unit",
+)
+
+
+def resolve_primary_range_own_unit(points: dict[str, DataPoint]) -> str | None:
+    """HA unit from ``value_of_the_primary_range``'s own companion field only."""
+    dp = find_by_field(points, PRIMARY_RANGE_OWN_UNIT_FIELD)
+    if dp is None:
+        return None
+    return resolve_distance_unit(dp.value)
+
+
+def resolve_primary_range_fallback_unit(points: dict[str, DataPoint]) -> str | None:
+    """Fallback distance units when the primary-range own ``*.unit`` was never seen."""
+    return resolve_distance_unit_from_companion_fields(
+        points, *PRIMARY_RANGE_FALLBACK_UNIT_FIELDS
+    )
+
+
+def resolve_primary_range_unit_for_snapshot(
+    points: dict[str, DataPoint], *, own_field_established: bool
+) -> str | None:
+    """Per-snapshot unit for primary range (entity sticky state applied in sensor)."""
+    own = resolve_primary_range_own_unit(points)
+    if own is not None:
+        return own
+    if own_field_established:
+        return None
+    return resolve_primary_range_fallback_unit(points)
 
 
 def resolve_distance_unit_from_companion_fields(
@@ -911,9 +942,7 @@ def resolve_distance_unit_from_companion_fields(
 
 def resolve_primary_range_unit(points: dict[str, DataPoint]) -> str | None:
     """Distance unit for ``value_of_the_primary_range`` (no own *.unit field)."""
-    return resolve_distance_unit_from_companion_fields(
-        points, *PRIMARY_RANGE_UNIT_FIELDS
-    )
+    return resolve_primary_range_unit_for_snapshot(points, own_field_established=False)
 
 
 def resolve_curated_distance_unit(
@@ -933,6 +962,8 @@ def resolve_curated_distance_unit(
     unit_candidates.extend(curated.unit_fields)
     if not unit_candidates:
         return None
+    if curated.field_name == "value_of_the_primary_range":
+        return resolve_primary_range_unit(points)
     if curated.unit_fields:
         return resolve_distance_unit_from_companion_fields(points, *unit_candidates)
     for field in unit_candidates:
