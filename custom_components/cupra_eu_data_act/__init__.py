@@ -138,7 +138,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: EudaConfigEntry) -> bool
         entry.async_on_unload(coordinator.async_add_listener(_on_coordinator_update))
         _on_coordinator_update()
 
+        last_data = dict(entry.data)
+
         async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
+            # Reauth/reconfigure only update entry.data (config flow does not
+            # reload itself); the listener owns the reload.
+            nonlocal last_data
+            if dict(entry.data) != last_data:
+                last_data = dict(entry.data)
+                hass.config_entries.async_schedule_reload(entry.entry_id)
+                return
             # Apply a new stale threshold right away instead of on the next refresh.
             async_update_issues(hass, entry, coordinator)
             coordinator.async_update_listeners()

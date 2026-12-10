@@ -1,5 +1,42 @@
 # Release notes
 
+## v0.6.55-beta.5 — Charge rate unit, no reauth on IdP outages, HA 2026.12 reload (#95, #94)
+
+### Summary
+
+On imperial cars the curated Charge rate fell back to the static `km/h` after
+a restart or whenever the car was not charging, which made Home Assistant
+raise a statistics unit repair every few hours (#95). A sign-in page without
+any error code (identity provider outage) was treated as a wrong password and
+started reauth (#94). Reauth and reconfigure also failed on Home Assistant
+2026.12, which no longer allows a flow to reload an entry that has an update
+listener.
+
+### Changes
+
+- Curated sensors with a runtime unit restore their last unit after a restart,
+  so a first snapshot without the companion unit field no longer falls back to
+  the static default.
+- When the charge rate unit cannot be resolved, it follows `mileage.unit`
+  (`mi/h` for cars that report miles) instead of `km/h`.
+- Landing back on the sign-in or error page without an error code is handled
+  as a transient portal error and keeps the last data instead of asking for
+  the password again.
+- Reauth and reconfigure only update the entry; the update listener schedules
+  the reload when the login data changed.
+
+### Tests
+
+- Charge rate resolves `mi/h` from `mileage.unit` outside a charge and restores
+  `mi/h` after a restart.
+- IdP error page without error code raises a transient error, not reauth.
+- Changing entry data through the update listener schedules exactly one reload.
+
+### How to try
+
+HACS: enable **Show beta versions**, update to `0.6.55-beta.5`, restart Home
+Assistant.
+
 ## v0.6.55-beta.4 — Cupra Raval range no longer flips when own unit is missing (#91)
 
 ### Summary

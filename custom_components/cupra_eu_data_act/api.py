@@ -665,7 +665,15 @@ class EudaApiClient:
             or "/error" in landing
         ):
             err = _login_error(landing_html)
-            raise AuthError(err or "Login failed - check email and password")
+            if err is None:
+                # Back on a sign-in/error page without any credential error
+                # code: the IdP is misbehaving (outage), not rejecting the
+                # password. Do not start reauth for that.
+                _LOGGER.warning("Login ended on %s without an error code", landing)
+                raise ApiError(
+                    f"Login ended on an IdP error page ({landing})", status=503
+                )
+            raise AuthError(err)
         raise AuthError(f"Login did not complete (ended at {landing})")
 
     @staticmethod

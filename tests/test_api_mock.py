@@ -594,6 +594,21 @@ async def main() -> int:
         print(f"  [FAIL] unexpected Auth0 wrong password: {type(err).__name__}: {err}")
         failures.append("auth0 wrong password")
 
+    # #94: back on the sign-in page without an error code is an IdP outage.
+    idp_outage = _FakeResponse(200, body="<html>Something went wrong</html>", url=auth0_login_url)
+    try:
+        await client_login._finish_login(idp_outage)
+        print("  [FAIL] finish_login should raise on IdP error page")
+        failures.append("idp outage")
+    except api.AuthError as err:
+        print(f"  [FAIL] IdP outage must not trigger reauth: {err}")
+        failures.append("idp outage")
+    except api.ApiError as err:
+        ok_outage = err.status == 503
+        print(f"  [{'PASS' if ok_outage else 'FAIL'}] IdP error page is transient: {err}")
+        if not ok_outage:
+            failures.append("idp outage")
+
     print()
     if failures:
         print(f"FAILED: {len(failures)} -> {failures}")

@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from homeassistant.components.sensor import (
+    RestoreSensor,
     SensorDeviceClass,
     SensorEntity,
     SensorStateClass,
@@ -187,7 +188,7 @@ async def async_setup_entry(
     entry.async_on_unload(coordinator.async_add_listener(_discover))
 
 
-class EudaCuratedSensor(EudaEntity, SensorEntity):
+class EudaCuratedSensor(EudaEntity, RestoreSensor):
     """A curated, well-typed sensor (enabled by default)."""
 
     def __init__(self, coordinator: EudaCoordinator, curated: CuratedSensor) -> None:
@@ -208,6 +209,18 @@ class EudaCuratedSensor(EudaEntity, SensorEntity):
             self._attr_suggested_display_precision = curated.suggested_display_precision
         if not curated.enabled_by_default:
             self._attr_entity_registry_enabled_default = False
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if not (self._curated.unit_field or self._curated.unit_fields):
+            return
+        # The first snapshot after a restart may lack the companion unit field;
+        # without the stored unit the static default would break statistics (#95).
+        last = await self.async_get_last_sensor_data()
+        unit = last.native_unit_of_measurement if last else None
+        if unit and unit != self._curated.unit and self._last_resolved_unit is None:
+            self._last_resolved_unit = unit
+            self._unit_snapshot_id = None
 
     def _apply_transform(self, value):
         """Apply configured transform to the raw value."""
@@ -510,6 +523,14 @@ class EudaCuratedSensor(EudaEntity, SensorEntity):
             unit = self._stable_dynamic_unit(resolved, pending_ok=pending_ok)
             if unit is not None:
                 return unit
+            if cur.unit_resolver == "charge_rate":
+                # Outside a charge the rate unit is unusable; the odometer unit
+                # still tells km from miles (#95).
+                distance = resolve_distance_unit_from_companion_fields(
+                    points, "mileage.unit"
+                )
+                if distance:
+                    return f"{distance}/h"
         return cur.unit
 
 

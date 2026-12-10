@@ -439,6 +439,45 @@ def test_curated_remaining_sensor_branches(hass) -> None:
     assert last_charge._source_datapoint() is None
 
 
+def _charge_rate_sensor(coordinator):
+    return sensor.EudaCuratedSensor(
+        coordinator,
+        CuratedSensor(
+            "battery_state_report.charge_rate",
+            "Rate",
+            unit="km/h",
+            unit_field="battery_state_report.charge_rate_unit",
+            unit_resolver="charge_rate",
+        ),
+    )
+
+
+def test_charge_rate_unit_follows_odometer_when_unresolved(hass) -> None:
+    # #95: outside a charge an imperial car must not fall back to km/h.
+    _, coordinator = _entry_and_coordinator(
+        hass,
+        _payload(
+            ("battery_state_report.charge_rate", 0),
+            ("mileage.unit", "MILES"),
+        ),
+    )
+    assert _charge_rate_sensor(coordinator).native_unit_of_measurement == "mi/h"
+
+
+async def test_charge_rate_unit_restored_after_restart(hass) -> None:
+    _, coordinator = _entry_and_coordinator(
+        hass, _payload(("battery_state_report.charge_rate", 0))
+    )
+    rate = _charge_rate_sensor(coordinator)
+    rate.hass = hass
+    rate.async_get_last_sensor_data = AsyncMock(
+        return_value=MagicMock(native_unit_of_measurement="mi/h")
+    )
+    assert rate.native_unit_of_measurement == "km/h"
+    await rate.async_added_to_hass()
+    assert rate.native_unit_of_measurement == "mi/h"
+
+
 async def test_binary_sensor_missing_and_derived_attribute_paths(hass) -> None:
     entry, coordinator = _entry_and_coordinator(
         hass,

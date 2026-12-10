@@ -191,7 +191,7 @@ class EudaConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors["base"] = error
             else:
                 entry = self._get_reauth_entry()
-                return self.async_update_reload_and_abort(
+                return self.async_update_and_abort(
                     entry,
                     data_updates={
                         CONF_EMAIL: self._email,
@@ -237,7 +237,7 @@ class EudaConfigFlow(ConfigFlow, domain=DOMAIN):
             if error:
                 errors["base"] = error
             else:
-                return self.async_update_reload_and_abort(
+                return self.async_update_and_abort(
                     entry,
                     data_updates={
                         CONF_EMAIL: self._email,

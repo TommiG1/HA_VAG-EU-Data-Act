@@ -441,6 +441,15 @@ async def test_options_update_applies_without_refresh(hass, monkeypatch) -> None
     await listeners[0](hass, entry)
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
 
+    # A data change (reauth/reconfigure) must be reloaded by the listener.
+    schedule = MagicMock()
+    monkeypatch.setattr(hass.config_entries, "async_schedule_reload", schedule)
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, "password": "changed"}
+    )
+    await listeners[0](hass, entry)
+    schedule.assert_called_once_with(entry.entry_id)
+
 
 def test_health_sensor_values(hass, monkeypatch) -> None:
     coordinator = _make_coordinator(hass)
