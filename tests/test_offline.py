@@ -1918,6 +1918,45 @@ def main() -> int:
         data.resolve_primary_range_unit(ds_raval.points),
         "km",
     )
+    # Portal mislabels the generic value: 202 is km although every unit says
+    # MILES; estimatedcruisingrangeprimary.value 125 mi is the truth (#91).
+    def _raval_mislabelled(generic, est, est_unit="MILES"):
+        return data.Dataset.from_json({"vin": "V", "user_id": "u", "Data": [
+            {"key": "0ca40e18-0564-3eda-bcc0-7aee9ef44f04",
+             "dataFieldName": "value", "value": generic},
+            {"key": "8d508462-17e7-3027-8980-cbbbc86d9496",
+             "dataFieldName": "unit", "value": "MILES"},
+            {"key": "b9c90aa6-9495-362c-99c2-1963f8bcfe7b",
+             "dataFieldName": "estimatedcruisingrangeprimary.value", "value": est},
+            {"key": "a270f8d2-266d-378b-b7e7-b41d77f1dcc7",
+             "dataFieldName": "estimatedcruisingrangeprimary.unit",
+             "value": est_unit},
+            {"key": "bafabdff-671e-331f-825d-d193cd397c5d",
+             "dataFieldName": "mileage.unit", "value": "MILES"},
+        ]}).points
+
+    check(
+        "mislabelled MILES with km-sized value resolves km (#91)",
+        data.resolve_primary_range_own_unit(_raval_mislabelled("202", "125")),
+        "km",
+    )
+    check(
+        "value matching the miles reference resolves mi (#91)",
+        data.resolve_primary_range_own_unit(_raval_mislabelled("125", "125")),
+        "mi",
+    )
+    check(
+        "reference in km and equal value resolves km (#91)",
+        data.resolve_primary_range_own_unit(
+            _raval_mislabelled("202", "202", "KM")
+        ),
+        "km",
+    )
+    check(
+        "unrelated values fall back to the labelled unit (#91)",
+        data.resolve_primary_range_own_unit(_raval_mislabelled("90", "125")),
+        "mi",
+    )
     ds_range_km = data.Dataset.from_json({"vin": "V", "user_id": "u", "Data": [
         {"key": "r1", "dataFieldName": "value_of_the_primary_range", "value": "280"},
         {"key": "r2", "dataFieldName": "range.unit", "value": "KM"},

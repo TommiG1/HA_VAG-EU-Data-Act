@@ -1,5 +1,34 @@
 # Release notes
 
+## v0.6.55-beta.6 — Cupra Raval range: unit decided by the labelled sibling value (#91)
+
+### Summary
+
+On the Raval the portal sends the generic "Value of the primary range" in km
+but labels it `MILES` in every unit field (for example value 202 next to
+`estimatedcruisingrangeprimary.value` 125 mi). Home Assistant then converted
+the km number a second time and Electric range jumped. Choosing between the
+unit fields cannot fix that, because none of them is right.
+
+### Changes
+
+- The unit of the generic primary range is now checked against
+  `estimatedcruisingrangeprimary.value` and its unit. Whichever of km or miles
+  makes both numbers match wins, with a small tolerance for rounding.
+- If that reference is missing or the numbers do not match, the previous unit
+  field logic applies unchanged.
+
+### Tests
+
+- 202 next to 125 mi with every unit set to `MILES` resolves to km.
+- 125 next to 125 mi resolves to miles, 202 next to 202 km resolves to km.
+- Unrelated values fall back to the labelled unit.
+
+### How to try
+
+HACS: enable **Show beta versions**, update to `0.6.55-beta.6`, restart Home
+Assistant.
+
 ## v0.6.55-beta.5 — Charge rate unit, no reauth on IdP outages, HA 2026.12 reload (#95, #94)
 
 ### Summary

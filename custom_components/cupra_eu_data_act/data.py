@@ -893,8 +893,56 @@ PRIMARY_RANGE_FALLBACK_UNIT_FIELDS: tuple[str, ...] = (
 )
 
 
+_KM_PER_MILE = 1.609344
+
+
+def _as_float(value) -> float | None:
+    try:
+        return float(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def resolve_primary_range_unit_by_cross_check(
+    points: dict[str, DataPoint],
+) -> str | None:
+    """Unit of the generic primary range, derived from ``estimatedcruisingrangeprimary``.
+
+    The Raval labels the generic ``value`` as MILES while it is actually km
+    (#91: value 202, estimatedcruisingrangeprimary 125 mi, every unit MILES).
+    The reliably labelled sibling value decides: whichever of km or mi makes the
+    two numbers match wins. ``None`` when the fields are missing or disagree.
+    """
+    value_dp = find_by_field(points, "value_of_the_primary_range")
+    ref_dp = find_by_field(points, "estimatedcruisingrangeprimary.value")
+    ref_unit_dp = find_by_field(points, "estimatedcruisingrangeprimary.unit")
+    if value_dp is None or ref_dp is None or ref_unit_dp is None:
+        return None
+    ref_unit = resolve_distance_unit(ref_unit_dp.value)
+    value = _as_float(value_dp.value)
+    ref = _as_float(ref_dp.value)
+    if ref_unit is None or value is None or ref is None or value <= 0 or ref <= 0:
+        return None
+    ref_km = ref * _KM_PER_MILE if ref_unit == "mi" else ref
+    ref_mi = ref_km / _KM_PER_MILE
+    tolerance = max(3.0, value * 0.03)
+    if abs(value - ref_km) <= tolerance:
+        return "km"
+    if abs(value - ref_mi) <= tolerance:
+        return "mi"
+    return None
+
+
 def resolve_primary_range_own_unit(points: dict[str, DataPoint]) -> str | None:
-    """HA unit from ``value_of_the_primary_range``'s own companion field only."""
+    """HA unit for ``value_of_the_primary_range``.
+
+    A plausibility check against ``estimatedcruisingrangeprimary`` wins, because
+    the portal's own bare ``unit`` can be wrong (#91). Otherwise the field's own
+    companion ``unit``.
+    """
+    checked = resolve_primary_range_unit_by_cross_check(points)
+    if checked is not None:
+        return checked
     dp = find_by_field(points, PRIMARY_RANGE_OWN_UNIT_FIELD)
     if dp is None:
         return None
