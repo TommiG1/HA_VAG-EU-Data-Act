@@ -42,7 +42,8 @@
       "invalid_auth": "Invalid email or password for the selected brand.",
       "cannot_connect": "Could not connect to the EU Data Act portal.",
       "no_vehicles": "No vehicles were found for this account.",
-      "unknown": "An unexpected error occurred."
+      "unknown": "An unexpected error occurred.",
+      "consent_required": "The identity provider asks this account consent questions that cannot be skipped automatically. Sign in once in a browser on the EU Data Act portal and answer them (\"Not now\" is enough), then try again."
     },
     "abort": {
       "already_configured": "This vehicle is already configured.",
@@ -129,6 +130,10 @@
     "portal_delivery_stalled": {
       "title": "Portal stopped delivering datasets for {vehicle}",
       "description": "The EU Data Act portal has not added any dataset for about {hours_since} hour(s), not even an empty one. Normally a new file arrives every 15 minutes, even while the car is parked.\n\nOpen the portal ({portal_url}) and check that the continuous request is still active and the subscription has not expired. Your last known vehicle values are kept."
+    },
+    "consent_required": {
+      "title": "Consent questions block the login for {vehicle}",
+      "description": "Your password is fine, but the VW identity service shows this account one or more consent pages after sign-in (for example \"Keep up to date\") and refuses to let Home Assistant skip them.\n\nOpen the portal ({portal_url}) in a browser, sign in and answer every consent page. \"Not now\" is enough. Afterwards press \"Refresh now\" on the vehicle or wait for the next retry in about {retry_minutes} minute(s). Your last known vehicle values are kept."
     }
   },
   "entity": {
@@ -445,7 +450,8 @@
           "ok": "OK",
           "waiting_for_portal_data": "Waiting for data",
           "empty_snapshots": "Empty snapshots only",
-          "delivery_not_ready": "Delivery not ready"
+          "delivery_not_ready": "Delivery not ready",
+          "consent_required": "Consent required"
         }
       },
       "charge_state": {

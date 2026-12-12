@@ -35,6 +35,7 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 _LOGIN_REDIRECT_STATUSES = frozenset({301, 302, 303})
 _MAX_LOGIN_REDIRECTS = 10
+_MAX_MARKETING_PAGES = 5
 
 
 class ApiError(Exception):
@@ -53,6 +54,14 @@ class ApiError(Exception):
 
 class AuthError(ApiError):
     """Authentication failed or session expired."""
+
+
+class ConsentRequiredError(ApiError):
+    """The IdP holds the login on consent pages it will not let us skip.
+
+    Credentials are fine, so this must not start reauth. Answering the pages
+    once in a browser on the portal clears it.
+    """
 
 
 def _raise_login_failure(message: str, *, status: int | None = None) -> None:
@@ -118,7 +127,27 @@ def _extract_template_model(html: str) -> dict:
     idx = html.find("templateModel")
     if idx == -1:
         return {}
-    brace = html.find("{", idx)
+    return _json_object_at(html, html.find("{", idx))
+
+
+def _extract_idk_data(html: str) -> dict:
+    """Extract ``window._IDK.Data`` from a v2 identity SPA page.
+
+    The v2 pages (e.g. marketing consent) render their form from this object:
+
+        window._IDK = { Data: { page: "marketingConsent", mdKey: ..., ... } }
+    """
+    idx = html.find("_IDK")
+    if idx == -1:
+        return {}
+    m = re.compile(r"""["']?Data["']?\s*:\s*\{""").search(html, idx)
+    if not m:
+        return {}
+    return _json_object_at(html, m.end() - 1)
+
+
+def _json_object_at(html: str, brace: int) -> dict:
+    """Parse the JSON object whose opening brace is at ``brace``."""
     if brace == -1:
         return {}
     depth = 0
@@ -255,13 +284,17 @@ def _marketing_consent_callback(url: str) -> str | None:
     return urlunparse(target._replace(query=query))
 
 
-def _marketing_consent_v2_skip(url: str) -> tuple[str, dict[str, str]] | None:
+def _marketing_consent_v2_skip(
+    url: str, html: str = ""
+) -> tuple[str, dict[str, str]] | None:
     """Return (skip_url, form fields) for the v2 SPA marketing-consent page.
 
     Newer flows land on ``/v2/login/ui/marketing-consent`` with ``relayState``
-    and ``state`` query parameters (no ``callback``). The SPA skips by POSTing
-    those fields to ``…/marketing-consent/skip``. Returns None when ``url`` is
-    not that page.
+    and ``state`` query parameters (no ``callback``). The SPA's "Not now"
+    button POSTs its whole form to ``…/marketing-consent/skip``: state,
+    relayState, the page's ``mdKey``/``mdLanguage`` and one ``channel<id>``
+    per channel. With several queued pages the IdP answers HTTP 500 when
+    ``mdKey`` is missing (#96). Returns None when ``url`` is not that page.
     """
     parsed = urlparse(url)
     path = parsed.path.rstrip("/")
@@ -274,15 +307,33 @@ def _marketing_consent_v2_skip(url: str) -> tuple[str, dict[str, str]] | None:
             "Login interrupted: the marketing consent page has an unexpected host"
         )
     qs = parse_qs(parsed.query)
-    relay = (qs.get("relayState") or [""])[0]
-    state = (qs.get("state") or [""])[0]
+    page = _extract_idk_data(html) if html else {}
+    relay = page.get("relayStateToken") or (qs.get("relayState") or [""])[0]
+    state = page.get("state") or (qs.get("state") or [""])[0]
     if not relay or not state:
         raise AuthError(
             "Login interrupted: the identity provider showed a marketing "
             "consent page without relayState/state"
         )
+    fields: dict[str, str] = {"relayState": relay, "state": state}
+    for key in ("mdKey", "mdLanguage"):
+        if isinstance(page.get(key), str):
+            fields[key] = page[key]
+    # Same values the SPA submits when nothing is ticked: optional channels
+    # false, channels bound to the basic agreement true, unused ones not_used.
+    for channel in page.get("channels") or ():
+        if not isinstance(channel, dict) or not channel.get("channelId"):
+            continue
+        kind = channel.get("channelType")
+        if kind == "NOT_USED":
+            value = "not_used"
+        elif kind == "BOUND_TO_BASIC_AGREEMENT":
+            value = "true"
+        else:
+            value = "false"
+        fields[f"channel{channel['channelId']}"] = value
     skip_url = urlunparse(parsed._replace(path=f"{path}/skip", query="", fragment=""))
-    return skip_url, {"relayState": relay, "state": state}
+    return skip_url, fields
 
 
 def _is_portal_callback(url: str) -> bool:
@@ -554,7 +605,7 @@ class EudaApiClient:
         resp,
         *,
         _after_terms: bool = False,
-        _after_marketing: bool = False,
+        _marketing_pages: tuple[str, ...] = (),
     ) -> None:
         """Judge the credentials redirect chain and confirm the session cookie."""
         landing = str(resp.url)
@@ -572,22 +623,36 @@ class EudaApiClient:
             _LOGGER.debug("login step4: access token cookie received")
             return
 
-        # Optional marketing page. Consent is not required.
-        # Classic: GET the ``callback`` query parameter (POST is rejected).
-        # v2 SPA: POST relayState/state to ``…/marketing-consent/skip``.
+        landing_html = await resp.text()
+
+        # Optional marketing pages, possibly several in a row. Consent is not
+        # required. Classic: GET the ``callback`` query parameter (POST is
+        # rejected). v2 SPA: POST the page's form to ``…/marketing-consent/skip``.
         marketing_callback = _marketing_consent_callback(landing)
         marketing_v2 = (
-            None if marketing_callback is not None else _marketing_consent_v2_skip(landing)
+            None
+            if marketing_callback is not None
+            else _marketing_consent_v2_skip(landing, landing_html)
         )
         if marketing_callback is not None or marketing_v2 is not None:
-            if _after_marketing:
-                raise AuthError(
+            page_key = (marketing_v2 and marketing_v2[1].get("mdKey")) or landing
+            if page_key in _marketing_pages:
+                raise ConsentRequiredError(
                     "Login interrupted: the identity provider still shows a "
-                    "marketing consent page after it was skipped"
+                    "marketing consent page after it was skipped. Sign in once "
+                    f"in a browser at {BASE_URL} and answer it ('Not now' is enough)"
+                )
+            if len(_marketing_pages) >= _MAX_MARKETING_PAGES:
+                raise ConsentRequiredError(
+                    "Login interrupted: the identity provider shows more than "
+                    f"{_MAX_MARKETING_PAGES} marketing consent pages. Sign in once "
+                    f"in a browser at {BASE_URL} and answer them ('Not now' is enough)"
                 )
             if marketing_callback is not None:
                 _LOGGER.debug(
-                    "login step4b: skip marketing consent via %s", marketing_callback
+                    "login step4b: skip marketing consent %d via %s",
+                    len(_marketing_pages) + 1,
+                    marketing_callback,
                 )
                 marketing_cm = await self._get_login_redirects(
                     marketing_callback,
@@ -597,7 +662,10 @@ class EudaApiClient:
                 assert marketing_v2 is not None
                 skip_url, skip_fields = marketing_v2
                 _LOGGER.debug(
-                    "login step4b: skip marketing consent v2 via POST %s", skip_url
+                    "login step4b: skip marketing consent v2 %d via POST %s fields=%s",
+                    len(_marketing_pages) + 1,
+                    skip_url,
+                    sorted(skip_fields),
                 )
                 marketing_cm = await self._post_login_form(
                     skip_url,
@@ -605,14 +673,28 @@ class EudaApiClient:
                     referer=landing,
                 )
             async with marketing_cm as marketing_resp:
+                if marketing_resp.status >= 500:
+                    # The credentials were accepted; only the consent hop
+                    # fails. Waiting does not heal this (#96).
+                    body = await marketing_resp.text()
+                    _LOGGER.debug(
+                        "login step4b: consent skip HTTP %s body[:500]=%s",
+                        marketing_resp.status,
+                        body[:500],
+                    )
+                    raise ConsentRequiredError(
+                        "Login interrupted: the identity provider asks this account "
+                        "consent questions and refused to skip them "
+                        f"(HTTP {marketing_resp.status}). Sign in once in a browser "
+                        f"at {BASE_URL} and answer them ('Not now' is enough)"
+                    )
                 await self._finish_login(
                     marketing_resp,
                     _after_terms=_after_terms,
-                    _after_marketing=True,
+                    _marketing_pages=(*_marketing_pages, page_key),
                 )
             return
 
-        landing_html = await resp.text()
         if resp.status >= 400:
             _LOGGER.debug(
                 "login step4: HTTP %s body[:500]=%s",

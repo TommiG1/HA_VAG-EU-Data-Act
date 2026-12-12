@@ -42,7 +42,8 @@
       "invalid_auth": "Ongeldig e-mailadres of wachtwoord voor het geselecteerde merk.",
       "cannot_connect": "Kan geen verbinding maken met het EU Data Act-portaal.",
       "no_vehicles": "Geen voertuigen gevonden voor dit account.",
-      "unknown": "Er is een onverwachte fout opgetreden."
+      "unknown": "Er is een onverwachte fout opgetreden.",
+      "consent_required": "De identiteitsdienst stelt dit account toestemmingsvragen die niet automatisch kunnen worden overgeslagen. Meld je één keer aan in een browser op het EU Data Act-portaal en beantwoord ze (\"Niet nu\" is genoeg), probeer het daarna opnieuw."
     },
     "abort": {
       "already_configured": "Dit voertuig is al geconfigureerd.",
@@ -128,6 +129,10 @@
     "portal_delivery_stalled": {
       "title": "Portaal levert geen datasets meer voor {vehicle}",
       "description": "Het EU Data Act-portaal heeft al ongeveer {hours_since} uur geen dataset meer toegevoegd, ook geen lege. Normaal komt er elke 15 minuten een nieuw bestand, ook als de auto geparkeerd staat.\n\nOpen het portaal ({portal_url}) en controleer of het continue verzoek nog actief is en het abonnement niet is verlopen. De laatst bekende voertuigwaarden blijven behouden."
+    },
+    "consent_required": {
+      "title": "Toestemmingsvragen blokkeren het inloggen voor {vehicle}",
+      "description": "Je wachtwoord klopt, maar de VW-identiteitsdienst toont dit account na het inloggen een of meer toestemmingspagina's (bijvoorbeeld \"Keep up to date\") en laat Home Assistant ze niet overslaan.\n\nOpen het portaal ({portal_url}) in een browser, meld je aan en beantwoord elke toestemmingspagina. \"Niet nu\" is genoeg. Druk daarna op \"Nu vernieuwen\" bij het voertuig of wacht op de volgende poging over ongeveer {retry_minutes} minuut/minuten. De laatst bekende voertuigwaarden blijven behouden."
     }
   },
   "entity": {
@@ -444,7 +449,8 @@
           "ok": "OK",
           "waiting_for_portal_data": "Wachten op gegevens",
           "empty_snapshots": "Alleen lege momentopnames",
-          "delivery_not_ready": "Levering niet gereed"
+          "delivery_not_ready": "Levering niet gereed",
+          "consent_required": "Toestemming vereist"
         }
       },
       "charge_state": {

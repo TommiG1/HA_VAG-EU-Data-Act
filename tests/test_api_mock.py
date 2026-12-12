@@ -407,7 +407,7 @@ async def main() -> int:
         await client_marketing_loop._finish_login(marketing)
         print("  [FAIL] finish_login should reject a repeated marketing page")
         failures.append("finish_login marketing loop")
-    except api.AuthError as err:
+    except api.ConsentRequiredError as err:
         ok_marketing_loop = "after it was skipped" in str(err)
         print(f"  [{'PASS' if ok_marketing_loop else 'FAIL'}] marketing loop guard: {err}")
         if not ok_marketing_loop:
@@ -496,7 +496,7 @@ async def main() -> int:
         await client_marketing_v2_loop._finish_login(marketing_v2)
         print("  [FAIL] finish_login should reject a repeated marketing v2 page")
         failures.append("finish_login marketing v2 loop")
-    except api.AuthError as err:
+    except api.ConsentRequiredError as err:
         ok_v2_loop = "after it was skipped" in str(err)
         print(f"  [{'PASS' if ok_v2_loop else 'FAIL'}] marketing v2 loop guard: {err}")
         if not ok_v2_loop:
@@ -527,6 +527,111 @@ async def main() -> int:
             f"{type(err).__name__}: {err}"
         )
         failures.append("finish_login marketing v2 missing params")
+
+    # #96: several queued v2 consent pages. Each skip must carry the page's
+    # mdKey/mdLanguage/channels like the SPA form, and the chain may show
+    # more than one page.
+    v2_base = "https://identity.vwgroup.io/v2/login/ui/marketing-consent"
+    v2_skip = f"{v2_base}/skip"
+
+    def _v2_page(n: int, quoted: bool) -> _FakeResponse:
+        data = {
+            "page": "marketingConsent",
+            "state": f"st{n}",
+            "relayStateToken": f"rs{n}",
+            "mdKey": f"md{n}",
+            "mdLanguage": "de",
+            "channels": [
+                {"channelId": "EMAIL", "channelType": "USER_INPUT"},
+                {"channelId": "BASIC", "channelType": "BOUND_TO_BASIC_AGREEMENT"},
+                {"channelId": "SMS", "channelType": "NOT_USED"},
+            ],
+        }
+        key = '"Data"' if quoted else "Data"
+        body = (
+            f"<script>window._IDK = {{ {key}: {json.dumps(data)}, "
+            '"FooterDetails": []};</script><div id="idk-id-root"></div>'
+        )
+        return _FakeResponse(200, body=body, url=f"{v2_base}?relayState=q{n}&state=q{n}")
+
+    def _to(url: str) -> _FakeResponse:
+        return _FakeResponse(302, url=v2_skip, headers={"Location": url})
+
+    pages = [_v2_page(1, False), _v2_page(2, True), _v2_page(3, False)]
+    session_v2_multi = _FakeSession(
+        [
+            _to(pages[1].url), pages[1],
+            _to(pages[2].url), pages[2],
+            _to(f"{portal}/services/callbacklogin?code=x"),
+            callback_redirect,
+        ]
+    )
+    client_v2_multi = _client(api, session_v2_multi, brand, logged_in=False)
+    try:
+        await client_v2_multi._finish_login(pages[0])
+        posts = [r for r in session_v2_multi.requests if r[0] == "POST"]
+        expected = [
+            {
+                "relayState": f"rs{n}",
+                "state": f"st{n}",
+                "mdKey": f"md{n}",
+                "mdLanguage": "de",
+                "channelEMAIL": "false",
+                "channelBASIC": "true",
+                "channelSMS": "not_used",
+            }
+            for n in (1, 2, 3)
+        ]
+        ok_multi = [p[2].get("data") for p in posts] == expected and all(
+            p[1][0] == v2_skip for p in posts
+        )
+        print(f"  [{'PASS' if ok_multi else 'FAIL'}] marketing v2 skips three pages with SPA form")
+        if not ok_multi:
+            print(f"    posts: {[p[2].get('data') for p in posts]}")
+            failures.append("finish_login marketing v2 multi")
+    except Exception as err:  # noqa: BLE001
+        print(f"  [FAIL] marketing v2 multi: {type(err).__name__}: {err}")
+        failures.append("finish_login marketing v2 multi")
+
+    session_v2_500 = _FakeSession(
+        [_FakeResponse(500, body="[{}]", url=v2_skip)]
+    )
+    client_v2_500 = _client(api, session_v2_500, brand, logged_in=False)
+    try:
+        await client_v2_500._finish_login(_v2_page(1, False))
+        print("  [FAIL] consent skip HTTP 500 should raise ConsentRequiredError")
+        failures.append("finish_login marketing v2 500")
+    except api.ConsentRequiredError as err:
+        ok_500 = (
+            not isinstance(err, api.AuthError)
+            and "browser" in str(err)
+            and "HTTP 500" in str(err)
+        )
+        print(f"  [{'PASS' if ok_500 else 'FAIL'}] consent skip HTTP 500 asks for browser: {err}")
+        if not ok_500:
+            failures.append("finish_login marketing v2 500")
+    except Exception as err:  # noqa: BLE001
+        print(f"  [FAIL] unexpected marketing v2 500: {type(err).__name__}: {err}")
+        failures.append("finish_login marketing v2 500")
+
+    endless = [_v2_page(n, False) for n in range(2, 8)]
+    endless_responses: list[_FakeResponse] = []
+    for page in endless:
+        endless_responses += [_to(page.url), page]
+    session_v2_endless = _FakeSession(endless_responses)
+    client_v2_endless = _client(api, session_v2_endless, brand, logged_in=False)
+    try:
+        await client_v2_endless._finish_login(_v2_page(1, False))
+        print("  [FAIL] endless consent pages should stop")
+        failures.append("finish_login marketing v2 endless")
+    except api.ConsentRequiredError as err:
+        ok_endless = "more than" in str(err)
+        print(f"  [{'PASS' if ok_endless else 'FAIL'}] endless consent pages stop: {err}")
+        if not ok_endless:
+            failures.append("finish_login marketing v2 endless")
+    except Exception as err:  # noqa: BLE001
+        print(f"  [FAIL] unexpected marketing v2 endless: {type(err).__name__}: {err}")
+        failures.append("finish_login marketing v2 endless")
 
     auth0_login_url = (
         "https://identity.vwgroup.io/u/login?state=hKFo2SBteststatevalue"

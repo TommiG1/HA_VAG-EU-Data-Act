@@ -42,7 +42,8 @@
       "invalid_auth": "E-mail o password non validi per la marca selezionata.",
       "cannot_connect": "Impossibile connettersi al portale EU Data Act.",
       "no_vehicles": "Nessun veicolo trovato per questo account.",
-      "unknown": "Si è verificato un errore imprevisto."
+      "unknown": "Si è verificato un errore imprevisto.",
+      "consent_required": "Il servizio di identità pone a questo account domande di consenso che non possono essere saltate automaticamente. Accedi una volta in un browser al portale EU Data Act e rispondi (\"Non ora\" è sufficiente), poi riprova."
     },
     "abort": {
       "already_configured": "Questo veicolo è già configurato.",
@@ -128,6 +129,10 @@
     "portal_delivery_stalled": {
       "title": "Il portale non consegna più dataset per {vehicle}",
       "description": "Il portale EU Data Act non ha aggiunto alcun dataset, nemmeno vuoto, da circa {hours_since} ora/e. Di solito arriva un nuovo file ogni 15 minuti, anche con l'auto parcheggiata.\n\nApri il portale ({portal_url}) e verifica che la richiesta continua sia ancora attiva e che l'abbonamento non sia scaduto. Gli ultimi valori noti del veicolo vengono mantenuti."
+    },
+    "consent_required": {
+      "title": "Domande di consenso bloccano l'accesso per {vehicle}",
+      "description": "La password è corretta, ma il servizio di identità VW mostra a questo account una o più pagine di consenso dopo l'accesso (ad esempio \"Keep up to date\") e non consente a Home Assistant di saltarle.\n\nApri il portale ({portal_url}) in un browser, accedi e rispondi a ogni pagina di consenso. \"Non ora\" è sufficiente. Poi premi \"Aggiorna ora\" sul veicolo o attendi il prossimo tentativo tra circa {retry_minutes} minuto/i. Gli ultimi valori noti del veicolo vengono mantenuti."
     }
   },
   "entity": {
@@ -444,7 +449,8 @@
           "ok": "OK",
           "waiting_for_portal_data": "In attesa di dati",
           "empty_snapshots": "Solo snapshot vuoti",
-          "delivery_not_ready": "Consegna non pronta"
+          "delivery_not_ready": "Consegna non pronta",
+          "consent_required": "Consenso necessario"
         }
       },
       "charge_state": {

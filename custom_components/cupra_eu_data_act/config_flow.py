@@ -23,7 +23,7 @@ from homeassistant.helpers.selector import (
     SelectSelectorConfig,
 )
 
-from .api import ApiError, AuthError, EudaApiClient
+from .api import ApiError, AuthError, ConsentRequiredError, EudaApiClient
 from .brands import DEFAULT_BRAND, brand_options, get_brand
 from .const import (
     CONF_BRAND,
@@ -287,6 +287,9 @@ class EudaConfigFlow(ConfigFlow, domain=DOMAIN):
             self._vehicles = await client.async_list_vehicles()
         except AuthError:
             return "invalid_auth"
+        except ConsentRequiredError as err:
+            _LOGGER.warning("%s", err)
+            return "consent_required"
         except ApiError as err:
             _LOGGER.warning("Login or vehicle list failed during setup: %s", err)
             return "cannot_connect"

@@ -42,7 +42,8 @@
       "invalid_auth": "Ungültige E-Mail oder Passwort für die gewählte Marke.",
       "cannot_connect": "Verbindung zum EU-Data-Act-Portal fehlgeschlagen.",
       "no_vehicles": "Keine Fahrzeuge für dieses Konto gefunden.",
-      "unknown": "Ein unerwarteter Fehler ist aufgetreten."
+      "unknown": "Ein unerwarteter Fehler ist aufgetreten.",
+      "consent_required": "Der Identity-Dienst stellt diesem Konto Einwilligungsfragen, die sich nicht automatisch überspringen lassen. Melde dich einmal im Browser im EU-Data-Act-Portal an und beantworte sie („Nicht jetzt“ reicht), dann versuche es erneut."
     },
     "abort": {
       "already_configured": "Dieses Fahrzeug ist bereits eingerichtet.",
@@ -129,6 +130,10 @@
     "portal_delivery_stalled": {
       "title": "Portal liefert keine Datensätze mehr für {vehicle}",
       "description": "Das EU-Data-Act-Portal hat seit etwa {hours_since} Stunde(n) keinen Datensatz mehr bereitgestellt, auch keinen leeren. Normalerweise kommt alle 15 Minuten eine neue Datei, auch wenn das Auto parkt.\n\nIm Portal ({portal_url}) prüfen, ob die kontinuierliche Anfrage noch aktiv und das Abo nicht abgelaufen ist. Die zuletzt bekannten Fahrzeugwerte bleiben erhalten."
+    },
+    "consent_required": {
+      "title": "Einwilligungsfragen blockieren die Anmeldung für {vehicle}",
+      "description": "Dein Passwort stimmt, aber der VW-Identity-Dienst zeigt diesem Konto nach der Anmeldung eine oder mehrere Einwilligungsseiten (zum Beispiel „Keep up to date“) und lässt Home Assistant sie nicht überspringen.\n\nÖffne das Portal ({portal_url}) im Browser, melde dich an und beantworte jede Einwilligungsseite. „Nicht jetzt“ reicht. Danach am Fahrzeug „Jetzt aktualisieren“ drücken oder den nächsten Versuch in etwa {retry_minutes} Minute(n) abwarten. Die letzten bekannten Fahrzeugwerte bleiben erhalten."
     }
   },
   "entity": {
@@ -445,7 +450,8 @@
           "ok": "OK",
           "waiting_for_portal_data": "Warte auf Daten",
           "empty_snapshots": "Nur leere Schnappschüsse",
-          "delivery_not_ready": "Lieferung nicht bereit"
+          "delivery_not_ready": "Lieferung nicht bereit",
+          "consent_required": "Einwilligung nötig"
         }
       },
       "charge_state": {

@@ -13,11 +13,12 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .api import ApiError, AuthError, EudaApiClient
+from .api import ApiError, AuthError, ConsentRequiredError, EudaApiClient
 from .cache import DatasetCache
 from .const import (
     BASE_URL,
     CACHE_DIR_NAME,
+    CONSENT_RETRY_INTERVAL,
     CONF_IDENTIFIER,
     CONF_STALE_SNAPSHOT_HOURS,
     CONF_VIN,
@@ -383,7 +384,8 @@ class EudaCoordinator(DataUpdateCoordinator[dict[str, DataPoint]]):
             if self.data or cached_points:
                 self._mark_portal_unreachable(err)
             if cached_points:
-                self.status_label = "listing_failed"
+                if not isinstance(err.__cause__, ConsentRequiredError):
+                    self.status_label = "listing_failed"
                 _LOGGER.debug(
                     "Portal listing failed (%s); using last cached dataset %s",
                     err,
@@ -663,6 +665,9 @@ class EudaCoordinator(DataUpdateCoordinator[dict[str, DataPoint]]):
 
                 except ApiError as err:
                     last_error = err
+                    if isinstance(err, ConsentRequiredError):
+                        # Every retry is another login the IdP holds again.
+                        break
                     is_server_error = _is_server_error(err)
 
                     # Retry server errors with delay
@@ -678,9 +683,24 @@ class EudaCoordinator(DataUpdateCoordinator[dict[str, DataPoint]]):
                         continue
 
             # After all retries, try refreshing identifier once if not already tried
-            if last_error and not identifier_retry and await self._refresh_identifier():
+            consent_required = isinstance(last_error, ConsentRequiredError)
+            if (
+                last_error
+                and not identifier_retry
+                and not consent_required
+                and await self._refresh_identifier()
+            ):
                 _LOGGER.info("Retrying list with refreshed identifier after failures")
                 continue
+
+            if consent_required:
+                self.update_interval = CONSENT_RETRY_INTERVAL
+                self.status_label = "consent_required"
+                if self.data:
+                    self._listing_failed = True
+                    _LOGGER.warning("%s. Keeping previous data.", last_error)
+                    return []
+                raise UpdateFailed(str(last_error)) from last_error
 
             # All attempts failed
             if last_error:

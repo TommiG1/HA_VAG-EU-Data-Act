@@ -1,5 +1,45 @@
 # Release notes
 
+## v0.6.55-beta.7 — Login gets past several consent pages in a row (#96)
+
+### Summary
+
+Since 12 December the identity provider can show several marketing consent
+pages after sign-in ("Keep up to date", "Get more with sense", consent for the
+wholesaler). The integration skipped them with only `state` and `relayState`,
+which the IdP answered with HTTP 500. That was treated as an outage, so the
+login failed every 15 minutes until the pages were answered in a browser.
+
+The "Not now" button of the consent page also sends the page's `mdKey`,
+`mdLanguage` and one field per communication channel. Without the `mdKey` the
+IdP cannot tell which of the queued pages is meant.
+
+### Changes
+
+- The skip now posts the same form as "Not now" in the browser, read from the
+  page itself. Nothing is consented, optional channels stay off.
+- Several consent pages in a row are skipped one after another (up to five).
+- If the IdP still refuses, the integration no longer reports an outage. The
+  status sensor shows **Consent required**, a repair explains how to answer
+  the pages once in the portal ("Not now" is enough), and the login is retried
+  every 15 minutes without starting reauth. Your password is not affected.
+- Setup and reauth show the same hint instead of "cannot connect".
+
+### Tests
+
+- Three queued consent pages are skipped with the full browser form.
+- HTTP 500 on the skip, a page shown again and more than five pages end in
+  the consent hint, not in reauth.
+- Coordinator keeps previous data, logs in once per cycle and backs off to
+  15 minutes; the repair and the config flow error are covered.
+
+### How to try
+
+HACS: enable **Show beta versions**, update to `0.6.55-beta.7`, restart Home
+Assistant. If the login is stuck right now, it should get through on the next
+attempt. If you still see the consent repair, a debug log of the login would
+help a lot.
+
 ## v0.6.55-beta.6 — Cupra Raval range: unit decided by the labelled sibling value (#91)
 
 ### Summary

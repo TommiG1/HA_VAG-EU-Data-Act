@@ -21,6 +21,7 @@ _ISSUE_STATUSES: frozenset[str] = frozenset(
         "waiting_for_portal_data",
         "empty_snapshots",
         "listing_failed",
+        "consent_required",
     }
 )
 
@@ -35,7 +36,7 @@ _HEALTH_ISSUE_KEYS: frozenset[str] = frozenset(
 # These status repairs already explain a delivery problem; a second one about
 # missing datasets would only stack on top of them.
 _DELIVERY_STATUS_ISSUES: frozenset[str] = frozenset(
-    {"listing_failed", "delivery_not_ready"}
+    {"listing_failed", "delivery_not_ready", "consent_required"}
 )
 
 _ALL_ISSUE_KEYS: frozenset[str] = _ISSUE_STATUSES | _HEALTH_ISSUE_KEYS
@@ -80,7 +81,7 @@ def async_update_issues(
 
         severity = (
             ir.IssueSeverity.ERROR
-            if issue_status == "delivery_not_ready"
+            if issue_status in ("delivery_not_ready", "consent_required")
             else ir.IssueSeverity.WARNING
         )
 

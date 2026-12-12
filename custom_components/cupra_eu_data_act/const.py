@@ -75,6 +75,8 @@ CONF_LANGUAGE = "language"
 DATASET_INTERVAL = timedelta(minutes=15)
 POST_DATASET_BUFFER = timedelta(seconds=45)
 RETRY_INTERVAL = timedelta(minutes=1)
+# Login held on consent pages only the account holder can answer in a browser.
+CONSENT_RETRY_INTERVAL = timedelta(minutes=15)
 MIN_INTERVAL = timedelta(seconds=30)
 # Portal/IdP outages and rate limits: retry and keep previous data, never reauth.
 TRANSIENT_HTTP_STATUSES = frozenset({429, 500, 502, 503, 504})

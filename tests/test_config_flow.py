@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.cupra_eu_data_act.api import ConsentRequiredError
 from custom_components.cupra_eu_data_act.brands import DEFAULT_BRAND, get_brand
 from custom_components.cupra_eu_data_act.config_flow import EudaConfigFlow
 from custom_components.cupra_eu_data_act.const import (
@@ -91,6 +92,20 @@ async def test_reauth_restores_non_default_brand(hass) -> None:
     assert captured["brand"] == get_brand("skoda")
     assert captured["country"] == "cz"
     assert captured["language"] == "cs"
+
+
+async def test_login_held_on_consent_pages_reports_consent_required(hass) -> None:
+    class _ConsentClient:
+        def __init__(self, *args, **kwargs) -> None:
+            pass
+
+        async def async_login(self) -> None:
+            raise ConsentRequiredError("refused to skip them (HTTP 500)")
+
+    flow = _make_flow(hass)
+    await flow.async_step_reauth({CONF_EMAIL: "owner@example.com"})
+    with patch(CLIENT_PATH, _ConsentClient):
+        assert await flow._async_try_login() == "consent_required"
 
 
 async def test_reauth_defaults_brand_when_absent(hass) -> None:

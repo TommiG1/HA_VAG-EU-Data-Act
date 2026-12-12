@@ -70,6 +70,24 @@ async def test_listing_failed_creates_issue(hass) -> None:
     assert issue.translation_placeholders["retry_minutes"] == "15"
 
 
+async def test_consent_required_creates_issue(hass) -> None:
+    entry = _make_entry(hass)
+    coordinator = EudaCoordinator(hass, entry, MagicMock())
+    coordinator.status_label = "consent_required"
+    coordinator.update_interval = __import__(
+        "datetime"
+    ).timedelta(minutes=15)
+
+    async_update_issues(hass, entry, coordinator)
+
+    registry = ir.async_get(hass)
+    issue = registry.async_get_issue(DOMAIN, f"{entry.entry_id}_consent_required")
+    assert issue is not None
+    assert issue.severity == ir.IssueSeverity.ERROR
+    assert issue.translation_placeholders["retry_minutes"] == "15"
+    assert issue.translation_placeholders["portal_url"].startswith("https://")
+
+
 async def test_waiting_for_portal_data_creates_issue_without_data(hass) -> None:
     entry = _make_entry(hass)
     coordinator = EudaCoordinator(hass, entry, MagicMock())

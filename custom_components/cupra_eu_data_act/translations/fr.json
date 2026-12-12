@@ -42,7 +42,8 @@
       "invalid_auth": "E-mail ou mot de passe invalide pour la marque sélectionnée.",
       "cannot_connect": "Impossible de se connecter au portail EU Data Act.",
       "no_vehicles": "Aucun véhicule trouvé pour ce compte.",
-      "unknown": "Une erreur inattendue s'est produite."
+      "unknown": "Une erreur inattendue s'est produite.",
+      "consent_required": "Le service d'identité pose à ce compte des questions de consentement qui ne peuvent pas être ignorées automatiquement. Connectez-vous une fois dans un navigateur sur le portail EU Data Act et répondez-y (« Pas maintenant » suffit), puis réessayez."
     },
     "abort": {
       "already_configured": "Ce véhicule est déjà configuré.",
@@ -128,6 +129,10 @@
     "portal_delivery_stalled": {
       "title": "Le portail ne livre plus de jeux de données pour {vehicle}",
       "description": "Le portail EU Data Act n'a ajouté aucun jeu de données, même vide, depuis environ {hours_since} heure(s). Normalement, un nouveau fichier arrive toutes les 15 minutes, même quand la voiture est garée.\n\nOuvrez le portail ({portal_url}) et vérifiez que la demande continue est toujours active et que l'abonnement n'a pas expiré. Les dernières valeurs connues du véhicule sont conservées."
+    },
+    "consent_required": {
+      "title": "Des questions de consentement bloquent la connexion pour {vehicle}",
+      "description": "Votre mot de passe est correct, mais le service d'identité VW affiche à ce compte une ou plusieurs pages de consentement après la connexion (par exemple « Keep up to date ») et refuse que Home Assistant les ignore.\n\nOuvrez le portail ({portal_url}) dans un navigateur, connectez-vous et répondez à chaque page de consentement. « Pas maintenant » suffit. Ensuite, appuyez sur « Actualiser maintenant » sur le véhicule ou attendez la prochaine tentative dans environ {retry_minutes} minute(s). Les dernières valeurs connues du véhicule sont conservées."
     }
   },
   "entity": {
@@ -444,7 +449,8 @@
           "ok": "OK",
           "waiting_for_portal_data": "En attente de données",
           "empty_snapshots": "Instantanés vides uniquement",
-          "delivery_not_ready": "Livraison pas prête"
+          "delivery_not_ready": "Livraison pas prête",
+          "consent_required": "Consentement requis"
         }
       },
       "charge_state": {

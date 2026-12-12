@@ -17,9 +17,15 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.cupra_eu_data_act.api import ApiError, AuthError, EudaApiClient
+from custom_components.cupra_eu_data_act.api import (
+    ApiError,
+    AuthError,
+    ConsentRequiredError,
+    EudaApiClient,
+)
 from custom_components.cupra_eu_data_act.const import (
     CONF_IDENTIFIER,
+    CONSENT_RETRY_INTERVAL,
     CONF_VIN,
     DOMAIN,
     SERVER_ERROR_BACKOFF_INTERVALS,
@@ -357,6 +363,41 @@ async def test_transient_login_error_does_not_raise_reauth(hass, monkeypatch) ->
 
     assert result is previous
     assert coordinator.status_label == "listing_failed"
+
+
+async def test_consent_required_keeps_data_and_does_not_reauth(hass) -> None:
+    # #96: consent pages the IdP refuses to skip. One login per cycle, no
+    # reauth, slow retry, dedicated status for the repair.
+    client = MagicMock()
+    client.async_list_datasets = AsyncMock(
+        side_effect=ConsentRequiredError("refused to skip them (HTTP 500)")
+    )
+    client.async_get_metadata = AsyncMock()
+    coordinator = _make_coordinator(hass, client)
+    previous = {
+        "key-1": DataPoint(key="key-1", field_name="mileage", raw_value="1000")
+    }
+    coordinator.data = previous
+
+    result = await coordinator._async_update_data()
+
+    assert result is previous
+    assert coordinator.status_label == "consent_required"
+    assert coordinator.update_interval == CONSENT_RETRY_INTERVAL
+    assert client.async_list_datasets.await_count == 1
+    client.async_get_metadata.assert_not_awaited()
+
+
+async def test_consent_required_on_first_load_raises_update_failed(hass) -> None:
+    client = MagicMock()
+    client.async_list_datasets = AsyncMock(
+        side_effect=ConsentRequiredError("refused to skip them (HTTP 500)")
+    )
+    coordinator = _make_coordinator(hass, client)
+
+    with pytest.raises(UpdateFailed):
+        await coordinator._async_update_data()
+    assert coordinator.status_label == "consent_required"
 
 
 async def test_consecutive_503_increases_backoff(hass) -> None:
