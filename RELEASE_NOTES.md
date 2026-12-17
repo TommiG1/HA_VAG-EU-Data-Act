@@ -1,5 +1,47 @@
 # Release notes
 
+## v0.7.0 — Login follows the portal IdP, clearer repairs, Raval and charge rate fixes
+
+### Summary
+
+Stable release of the `0.6.55` beta line. VW Group is moving brands to a new
+identity service (`group.identity.vwgroup.io`). Audi, Škoda and Bentley are
+already there, others may follow. The portal now starts their login with an
+extra `nonce`, and the previous self built login URL left the password
+accepted but no portal session created. Home Assistant then asked for reauth
+with "Invalid email or password" even though the credentials were fine (#98).
+
+This release also covers several consent pages after login (#96), a clearer
+repair when the portal stops delivering data (#90), Cupra Raval battery and
+range quirks (#91), charge rate unit flips on imperial cars (#95), and no
+reauth when the IdP is only having an outage (#94).
+
+Confirmed on beta.8 with Audi and Škoda accounts.
+
+### Changes
+
+- Login starts like the portal's own login button, so each brand gets the
+  right identity service. Later brand moves should work without another
+  update (#98).
+- Fallback to the previous login URL if the portal cannot start the login.
+- Consent pages are skipped on the new identity service as well.
+- Several marketing consent pages in a row are skipped like the browser's
+  "Not now" button. If the IdP still holds the login, the status shows
+  Consent required with a repair, without starting reauth (#96).
+- Separate repair when the portal stops delivering new datasets, with a
+  softer notice for a parked car (#90).
+- Cupra Raval: battery icon and range unit no longer flip wrongly (#91).
+- Charge rate keeps a stable unit on imperial cars (#95).
+- IdP outages and a callback without session cookie no longer trigger
+  reauth; previous data is kept and the login is retried (#94, #98).
+- Reload compatible with Home Assistant 2026.12 (#94).
+
+### How to update
+
+Marketplace / HACS → update to `0.7.0` (no beta toggle needed) → restart Home
+Assistant. If an Audi, Škoda or Bentley entry is waiting for reauth, enter the
+same credentials again or simply restart after updating.
+
 ## v0.6.55-beta.8 — Login works again for Audi, Škoda and Bentley (#98)
 
 ### Summary
