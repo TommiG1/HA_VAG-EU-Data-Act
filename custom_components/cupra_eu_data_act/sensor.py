@@ -30,11 +30,14 @@ from .data import (
     curated_translation_key,
     datapoint_freshness_attributes,
     detect_dataset_format,
+    driver_notifications,
+    due_in_days_datetime,
     field_coverage,
     last_connected_attributes,
     find_by_field,
     find_by_field_ambiguous,
     friendly_name,
+    is_driver_notification_field,
     is_raw_metadata_field,
     is_sentinel,
     is_superseded_instrument_cluster_field,
@@ -71,6 +74,19 @@ _REMAINING_CHARGE_TIME_FIELDS = frozenset(
 )
 
 
+def _due_date_base_field(field_name: str) -> str | None:
+    """Base day-countdown field for derived due-date sensors, or None.
+
+    ``.due_date`` derives from signed flat ``maintenance_interval__*``
+    counters, ``.due_in_date`` from positive MEB ``due_in_time`` countdowns
+    (#100).
+    """
+    for suffix in (".due_date", ".due_in_date"):
+        if field_name.endswith(suffix):
+            return field_name[: -len(suffix)]
+    return None
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: EudaConfigEntry,
@@ -94,6 +110,7 @@ async def async_setup_entry(
 
     added_curated: set[str] = set()
     added_raw_keys: set[str] = set()
+    notifications_state: dict[str, bool] = {"added": False}
     # Pin the detected format after the first non-empty refresh; later
     # datasets that mix formats won't flip the chosen registry.
     format_state: dict[str, str | None] = {"format": None}
@@ -136,12 +153,12 @@ async def async_setup_entry(
                     new_entities.append(EudaCuratedSensor(coordinator, curated))
                     added_curated.add(curated.field_name)
                 continue
-            # Due-date sensors derive a timestamp from a ".due_date" base field
-            # (e.g. maintenance_interval__time_until_inspection.due_date); create
+            # Due-date sensors derive a timestamp from a ".due_date"/
+            # ".due_in_date" base field (e.g.
+            # maintenance_interval__time_until_inspection.due_date); create
             # once the base day-countdown field holds a usable reading (not a
             # sentinel/empty value for hardware the vehicle doesn't have).
-            if curated.field_name.endswith(".due_date"):
-                base_field = curated.field_name[: -len(".due_date")]
+            if (base_field := _due_date_base_field(curated.field_name)) is not None:
                 base_dp = find_by_field(points, base_field)
                 if base_dp is not None and is_usable_reading(
                     base_dp.value, base_dp.field_name
@@ -171,12 +188,22 @@ async def async_setup_entry(
                     new_entities.append(EudaCuratedSensor(coordinator, curated))
                     added_curated.add(curated.field_name)
 
+        # Synthetic: one sensor covers all indexed
+        # aggregated_driver_notifications.[n] triples (#100).
+        if not notifications_state["added"] and any(
+            is_driver_notification_field(dp.field_name) for dp in points.values()
+        ):
+            new_entities.append(EudaDriverNotificationsSensor(coordinator))
+            notifications_state["added"] = True
+
         for key, dp in points.items():
             if key in added_raw_keys:
                 continue
             if dp.field_name in curated_sensor_fields or dp.field_name in binary_fields:
                 continue
             if is_raw_metadata_field(dp.field_name):
+                continue
+            if is_driver_notification_field(dp.field_name):
                 continue
             new_entities.append(EudaRawSensor(coordinator, key))
             added_raw_keys.add(key)
@@ -304,11 +331,14 @@ class EudaCuratedSensor(EudaEntity, RestoreSensor):
 
     @property
     def native_value(self):
-        if self._curated.field_name.endswith(".due_date"):
-            base_field = self._curated.field_name[: -len(".due_date")]
+        if (base_field := _due_date_base_field(self._curated.field_name)) is not None:
             dp = find_by_field(self.coordinator.data or {}, base_field)
             if dp is None or not is_usable_reading(dp.value, base_field):
                 return self._sticky(None)
+            # MEB due_in_* countdowns are positive until the due date; flat
+            # maintenance_interval__* counters are negative until due (#100).
+            if self._curated.field_name.endswith(".due_in_date"):
+                return self._sticky(due_in_days_datetime(dp.value, dt_util.now()))
             return self._sticky(maintenance_due_datetime(dp.value, dt_util.now()))
 
         if ".timestamp" in self._curated.field_name:
@@ -595,6 +625,36 @@ class EudaRawSensor(EudaEntity, SensorEntity):
             datapoint_freshness_attributes(dp, now=dt_util.utcnow())
         )
         return attrs
+
+
+class EudaDriverNotificationsSensor(EudaEntity, SensorEntity):
+    """Active driver notifications from aggregated_driver_notifications (#100).
+
+    The portal delivers indexed ``aggregated_driver_notifications.[n]``
+    triples (notification id / timestamp / history flag). The state counts
+    entries not flagged as history; the full list rides along as an
+    attribute.
+    """
+
+    _attr_icon = "mdi:car-alert"
+    _attr_translation_key = "driver_notifications"
+
+    def __init__(self, coordinator: EudaCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{coordinator.vin}_driver_notifications"
+
+    @property
+    def native_value(self) -> int | None:
+        points = self.coordinator.data
+        if not points:
+            return self._sticky(None)
+        entries = driver_notifications(points)
+        return self._sticky(sum(1 for e in entries if e["is_history"] is False))
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        entries = driver_notifications(self.coordinator.data or {})
+        return {"notifications": entries}
 
 
 class EudaStatusSensor(EudaEntity, SensorEntity):

@@ -287,11 +287,178 @@ def main() -> int:
         True,
     )
     check(
-        "open binary curated",
-        "open" in {b.field_name for b in data.CURATED_BINARY_DOTTED},
-        True,
+        "stuck MEB booleans not curated (#100)",
+        {"open", "parking_light_left", "parking_light_right"}
+        & {b.field_name for b in data.CURATED_BINARY_DOTTED},
+        set(),
     )
     check("open bool decode", data.decode_binary_state(True, encoding="onoff"), True)
+
+    # --- Issue #100: MEB plug/climate/service fields ---
+    check(
+        "plug_connection connected",
+        data.decode_binary_state(
+            "PLUG_CONNECTION_STATE_CONNECTED", encoding="plug_connection"
+        ),
+        True,
+    )
+    check(
+        "plug_connection disconnected",
+        data.decode_binary_state(
+            "PLUG_CONNECTION_STATE_DISCONNECTED", encoding="plug_connection"
+        ),
+        False,
+    )
+    check(
+        "plug_connection invalid",
+        data.decode_binary_state(
+            "PLUG_CONNECTION_STATE_INVALID", encoding="plug_connection"
+        ),
+        None,
+    )
+    check(
+        "enum_lock plug locked",
+        data.decode_binary_state("PLUG_LOCK_STATE_LOCKED", encoding="enum_lock"),
+        True,
+    )
+    check(
+        "enum_lock plug unlocked inverted",
+        data.decode_binary_state(
+            "PLUG_LOCK_STATE_UNLOCKED", encoding="enum_lock", invert=True
+        ),
+        True,
+    )
+    check(
+        "enum_lock flap locked",
+        data.decode_binary_state("FLAP_LOCK_STATE_LOCKED", encoding="enum_lock"),
+        True,
+    )
+    check(
+        "enum_lock error sentinel",
+        data.decode_binary_state("PLUG_LOCK_STATE_ERROR", encoding="enum_lock"),
+        None,
+    )
+    check(
+        "plug fields curated (#100)",
+        {
+            "plug_states.[0].plug_connection_state",
+            "plug_states.[0].lock_state",
+            "plug_states.[0].flap_lock_state",
+        }
+        <= {b.field_name for b in data.CURATED_BINARY_DOTTED},
+        True,
+    )
+    check(
+        "climate/service fields curated (#100)",
+        {
+            "plug_states.[0].infrastructure_state",
+            "climatisation_state",
+            "service_maintenances.[0].due_in_time.current_value",
+            "service_maintenances.[0].due_in_time.current_value.due_in_date",
+            "service_maintenances.[0].due_in_distance.current_value",
+        }
+        <= data.CURATED_FIELDS,
+        True,
+    )
+    check(
+        "translation_key strips brackets",
+        data.curated_translation_key("plug_states.[0].lock_state"),
+        "plug_states_0_lock_state",
+    )
+    check(
+        "translation_key strips brackets (cruising range)",
+        data.curated_translation_key("battery_state_report.cruising_ranges.[0].range"),
+        "battery_state_report_cruising_ranges_0_range",
+    )
+    _now = datetime(2026, 12, 17, 21, 30, tzinfo=timezone.utc)
+    check(
+        "due_in_days positive until due (#100)",
+        data.due_in_days_datetime(695, _now),
+        datetime(2028, 11, 11, tzinfo=timezone.utc),
+    )
+    check(
+        "due_in_days negative overdue (#100)",
+        data.due_in_days_datetime(-10, _now),
+        datetime(2026, 12, 7, tzinfo=timezone.utc),
+    )
+    check("due_in_days non-numeric", data.due_in_days_datetime("n/a", _now), None)
+    check(
+        "due_in_time 65535 sentinel filtered",
+        data.is_sentinel(65535, "service_maintenances.[0].due_in_distance.current_value"),
+        True,
+    )
+    check(
+        "UNIT_DISTANCE_KM resolves",
+        data.resolve_distance_unit("UNIT_DISTANCE_KM"),
+        "km",
+    )
+    check(
+        "UNIT_DISTANCE_MILES resolves",
+        data.resolve_distance_unit("UNIT_DISTANCE_MILES"),
+        "mi",
+    )
+
+    _notif_ds = data.Dataset.from_json(
+        {
+            "vin": "TEST",
+            "Data": [
+                {
+                    "key": "n0-id",
+                    "dataFieldName": "aggregated_driver_notifications.[0].notification_id",
+                    "value": "41992",
+                },
+                {
+                    "key": "n0-ts",
+                    "dataFieldName": "aggregated_driver_notifications.[0].timestamp",
+                    "value": "2000-01-01T00:00:00Z",
+                },
+                {
+                    "key": "n0-hist",
+                    "dataFieldName": "aggregated_driver_notifications.[0].is_history_notification",
+                    "value": "true",
+                },
+                {
+                    "key": "n1-id",
+                    "dataFieldName": "aggregated_driver_notifications.[1].notification_id",
+                    "value": "57145",
+                },
+                {
+                    "key": "n1-ts",
+                    "dataFieldName": "aggregated_driver_notifications.[1].timestamp",
+                    "value": "2025-12-04T08:57:31Z",
+                },
+                {
+                    "key": "n1-hist",
+                    "dataFieldName": "aggregated_driver_notifications.[1].is_history_notification",
+                    "value": "false",
+                },
+            ],
+        }
+    )
+    _notifs = data.driver_notifications(_notif_ds.points)
+    check("driver_notifications count", len(_notifs), 2)
+    check(
+        "driver_notifications epoch filtered",
+        _notifs[0],
+        {"id": "41992", "timestamp": None, "is_history": True},
+    )
+    check(
+        "driver_notifications active entry",
+        _notifs[1],
+        {"id": "57145", "timestamp": "2025-12-04T08:57:31Z", "is_history": False},
+    )
+    check(
+        "driver_notification fields not uncurated",
+        data.field_coverage(_notif_ds.points)["uncurated_count"],
+        0,
+    )
+    check(
+        "driver_notification field predicate",
+        data.is_driver_notification_field(
+            "aggregated_driver_notifications.[3].timestamp"
+        ),
+        True,
+    )
     extras_ds = data.Dataset.from_json(
         json.loads((FIXTURES / "cupra_dotted_uncurated_sample.json").read_text())
     )

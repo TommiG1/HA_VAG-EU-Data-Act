@@ -12,9 +12,49 @@
       "value": "45.0"
     },
     {
-      "key": "open-1",
-      "dataFieldName": "open",
-      "value": "True"
+      "key": "plug-1",
+      "dataFieldName": "plug_states.[0].plug_connection_state",
+      "value": "PLUG_CONNECTION_STATE_DISCONNECTED"
+    },
+    {
+      "key": "plug-2",
+      "dataFieldName": "plug_states.[0].lock_state",
+      "value": "PLUG_LOCK_STATE_UNLOCKED"
+    },
+    {
+      "key": "plug-3",
+      "dataFieldName": "plug_states.[0].infrastructure_state",
+      "value": "INFRASTRUCTURE_STATE_UNAVAILABLE"
+    },
+    {
+      "key": "clim-1",
+      "dataFieldName": "climatisation_state",
+      "value": "CLIMATISATION_STATE_OFF"
+    },
+    {
+      "key": "svc-1",
+      "dataFieldName": "service_maintenances.[0].due_in_time.current_value",
+      "value": "695"
+    },
+    {
+      "key": "svc-2",
+      "dataFieldName": "service_maintenances.[0].due_in_distance.current_value",
+      "value": "30000"
+    },
+    {
+      "key": "ntf-1",
+      "dataFieldName": "aggregated_driver_notifications.[2].notification_id",
+      "value": "57145"
+    },
+    {
+      "key": "ntf-2",
+      "dataFieldName": "aggregated_driver_notifications.[2].timestamp",
+      "value": "2026-12-04T08:57:31Z"
+    },
+    {
+      "key": "ntf-3",
+      "dataFieldName": "aggregated_driver_notifications.[2].is_history_notification",
+      "value": "true"
     }
   ]
 }

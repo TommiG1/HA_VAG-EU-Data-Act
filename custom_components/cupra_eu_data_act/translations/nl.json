@@ -561,6 +561,40 @@
           "window_heating_state_on": "Aan"
         }
       },
+      "infrastructure_state": {
+        "name": "Laadinfrastructuur",
+        "state": {
+          "infrastructure_state_invalid": "Ongeldig",
+          "infrastructure_state_unavailable": "Niet beschikbaar",
+          "infrastructure_state_ready": "Gereed",
+          "infrastructure_state_active": "Actief"
+        }
+      },
+      "climatisation_state": {
+        "name": "Klimaatregeling",
+        "state": {
+          "climatisation_state_off": "Uit",
+          "climatisation_state_on": "Aan",
+          "climatisation_state_ventilation": "Ventilatie",
+          "climatisation_state_heating": "Verwarming",
+          "climatisation_state_cooling": "Koeling"
+        }
+      },
+      "service_maintenances_0_due_in_time_current_value": {
+        "name": "Serviceinterval"
+      },
+      "service_due_date": {
+        "name": "Service vereist"
+      },
+      "service_maintenances_0_due_in_distance_current_value": {
+        "name": "Resterende afstand tot service"
+      },
+      "driver_notifications": {
+        "name": "Bestuurdersmeldingen"
+      },
+      "battery_state_report_cruising_ranges_0_range": {
+        "name": "Elektrisch bereik"
+      },
       "charging_state": {
         "name": "Laadstatus",
         "state": {
@@ -599,17 +633,17 @@
       "locked": {
         "name": "Voertuig vergrendeld"
       },
-      "open": {
-        "name": "Voertuig open"
-      },
       "parking_brake": {
         "name": "Parkeerrem"
       },
-      "parking_light_left": {
-        "name": "Stadslicht links"
+      "plug_states_0_plug_connection_state": {
+        "name": "Stekker aangesloten"
       },
-      "parking_light_right": {
-        "name": "Stadslicht rechts"
+      "plug_states_0_lock_state": {
+        "name": "Stekker vergrendeld"
+      },
+      "plug_states_0_flap_lock_state": {
+        "name": "Laadklep vergrendeld"
       },
       "charge_mode_selection_options_immediate_charging": {
         "name": "Direct laden"

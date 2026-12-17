@@ -547,6 +547,91 @@ SENSORS: dict[str, dict] = {
             },
         },
     },
+    "infrastructure_state": {
+        "names": {
+            "en": "Charger infrastructure",
+            "de": "Ladeinfrastruktur",
+            "fr": "Infrastructure de charge",
+            "it": "Infrastruttura di ricarica",
+            "nl": "Laadinfrastructuur",
+        },
+        "states": {
+            "infrastructure_state_invalid": {
+                "en": "Invalid",
+                "de": "Ungültig",
+                "fr": "Invalide",
+                "it": "Non valido",
+                "nl": "Ongeldig",
+            },
+            "infrastructure_state_unavailable": {
+                "en": "Unavailable",
+                "de": "Nicht verfügbar",
+                "fr": "Indisponible",
+                "it": "Non disponibile",
+                "nl": "Niet beschikbaar",
+            },
+            "infrastructure_state_ready": {
+                "en": "Ready",
+                "de": "Bereit",
+                "fr": "Prête",
+                "it": "Pronta",
+                "nl": "Gereed",
+            },
+            "infrastructure_state_active": {
+                "en": "Active",
+                "de": "Aktiv",
+                "fr": "Active",
+                "it": "Attiva",
+                "nl": "Actief",
+            },
+        },
+    },
+    "climatisation_state": {
+        "names": {
+            "en": "Climatisation",
+            "de": "Klimatisierung",
+            "fr": "Climatisation",
+            "it": "Climatizzazione",
+            "nl": "Klimaatregeling",
+        },
+        "states": {
+            "climatisation_state_off": {
+                "en": "Off",
+                "de": "Aus",
+                "fr": "Arrêt",
+                "it": "Spenta",
+                "nl": "Uit",
+            },
+            "climatisation_state_on": {
+                "en": "On",
+                "de": "An",
+                "fr": "Marche",
+                "it": "Accesa",
+                "nl": "Aan",
+            },
+            "climatisation_state_ventilation": {
+                "en": "Ventilation",
+                "de": "Belüftung",
+                "fr": "Ventilation",
+                "it": "Ventilazione",
+                "nl": "Ventilatie",
+            },
+            "climatisation_state_heating": {
+                "en": "Heating",
+                "de": "Heizung",
+                "fr": "Chauffage",
+                "it": "Riscaldamento",
+                "nl": "Verwarming",
+            },
+            "climatisation_state_cooling": {
+                "en": "Cooling",
+                "de": "Kühlung",
+                "fr": "Refroidissement",
+                "it": "Raffreddamento",
+                "nl": "Koeling",
+            },
+        },
+    },
     "charging_state": {
         "names": {
             "en": "Charge state",
@@ -699,6 +784,8 @@ FIELD_TRANSLATION_KEYS: dict[str, str] = {
         "charging_timer_reachability"
     ),
     "window_heating_state": "window_heating_state",
+    "plug_states.[0].infrastructure_state": "infrastructure_state",
+    "climatisation_state": "climatisation_state",
     "charging_state": "charging_state",
     "charging_mode": "charging_mode",
     "charging_reason_trigger": "charging_reason_trigger",

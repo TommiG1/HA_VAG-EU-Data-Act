@@ -561,6 +561,40 @@
           "window_heating_state_on": "Acceso"
         }
       },
+      "infrastructure_state": {
+        "name": "Infrastruttura di ricarica",
+        "state": {
+          "infrastructure_state_invalid": "Non valido",
+          "infrastructure_state_unavailable": "Non disponibile",
+          "infrastructure_state_ready": "Pronta",
+          "infrastructure_state_active": "Attiva"
+        }
+      },
+      "climatisation_state": {
+        "name": "Climatizzazione",
+        "state": {
+          "climatisation_state_off": "Spenta",
+          "climatisation_state_on": "Accesa",
+          "climatisation_state_ventilation": "Ventilazione",
+          "climatisation_state_heating": "Riscaldamento",
+          "climatisation_state_cooling": "Raffreddamento"
+        }
+      },
+      "service_maintenances_0_due_in_time_current_value": {
+        "name": "Intervallo di manutenzione"
+      },
+      "service_due_date": {
+        "name": "Manutenzione prevista"
+      },
+      "service_maintenances_0_due_in_distance_current_value": {
+        "name": "Distanza alla manutenzione"
+      },
+      "driver_notifications": {
+        "name": "Notifiche del conducente"
+      },
+      "battery_state_report_cruising_ranges_0_range": {
+        "name": "Autonomia elettrica"
+      },
       "charging_state": {
         "name": "Stato di carica",
         "state": {
@@ -599,17 +633,17 @@
       "locked": {
         "name": "Veicolo bloccato"
       },
-      "open": {
-        "name": "Veicolo aperto"
-      },
       "parking_brake": {
         "name": "Freno di stazionamento"
       },
-      "parking_light_left": {
-        "name": "Luce di posizione sinistra"
+      "plug_states_0_plug_connection_state": {
+        "name": "Spina collegata"
       },
-      "parking_light_right": {
-        "name": "Luce di posizione destra"
+      "plug_states_0_lock_state": {
+        "name": "Spina bloccata"
+      },
+      "plug_states_0_flap_lock_state": {
+        "name": "Sportello di ricarica bloccato"
       },
       "charge_mode_selection_options_immediate_charging": {
         "name": "Carica immediata"

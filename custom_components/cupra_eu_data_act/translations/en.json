@@ -562,6 +562,40 @@
           "window_heating_state_on": "On"
         }
       },
+      "infrastructure_state": {
+        "name": "Charger infrastructure",
+        "state": {
+          "infrastructure_state_invalid": "Invalid",
+          "infrastructure_state_unavailable": "Unavailable",
+          "infrastructure_state_ready": "Ready",
+          "infrastructure_state_active": "Active"
+        }
+      },
+      "climatisation_state": {
+        "name": "Climatisation",
+        "state": {
+          "climatisation_state_off": "Off",
+          "climatisation_state_on": "On",
+          "climatisation_state_ventilation": "Ventilation",
+          "climatisation_state_heating": "Heating",
+          "climatisation_state_cooling": "Cooling"
+        }
+      },
+      "service_maintenances_0_due_in_time_current_value": {
+        "name": "Service interval"
+      },
+      "service_due_date": {
+        "name": "Service due"
+      },
+      "service_maintenances_0_due_in_distance_current_value": {
+        "name": "Service distance"
+      },
+      "driver_notifications": {
+        "name": "Driver notifications"
+      },
+      "battery_state_report_cruising_ranges_0_range": {
+        "name": "Electric range"
+      },
       "charging_state": {
         "name": "Charge state",
         "state": {
@@ -600,17 +634,17 @@
       "locked": {
         "name": "Vehicle locked"
       },
-      "open": {
-        "name": "Vehicle open"
-      },
       "parking_brake": {
         "name": "Parking brake"
       },
-      "parking_light_left": {
-        "name": "Parking light left"
+      "plug_states_0_plug_connection_state": {
+        "name": "Plug connected"
       },
-      "parking_light_right": {
-        "name": "Parking light right"
+      "plug_states_0_lock_state": {
+        "name": "Plug locked"
+      },
+      "plug_states_0_flap_lock_state": {
+        "name": "Charging flap locked"
       },
       "charge_mode_selection_options_immediate_charging": {
         "name": "Immediate charging"

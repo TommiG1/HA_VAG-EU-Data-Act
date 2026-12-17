@@ -48,6 +48,7 @@ English names below. Your UI language may differ.
 | `battery_care_mode_charge_bcam_threshold` | BCAM charge threshold |
 | `bem_level` | BEM level |
 | `battery_state_report_charge_bulk_threshold` | Charge bulk threshold |
+| `infrastructure_state` | Charger infrastructure |
 | `charge_mode` | Charge mode |
 | `charge_mode_selection` | Charge mode selection |
 | `battery_state_report_charge_power` | Charge power |
@@ -75,6 +76,7 @@ English names below. Your UI language may differ.
 | `range_value` | Electric range |
 | `value_of_the_primary_range` | Electric range |
 | `range` | Electric range |
+| `battery_state_report_cruising_ranges_0_range` | Electric range |
 | `inspection_distance` | Inspection distance |
 | `maintenance_interval_distance_until_inspection` | Inspection distance |
 | `mileage_value_timestamp` | Last connected |
@@ -107,6 +109,7 @@ English names below. Your UI language may differ.
 | `outside_temperature` | Outside temperature |
 | `remaining_climate_time` | Remaining climate time |
 | `window_heating_state` | Window heating |
+| `climatisation_state` | Climatisation |
 
 ### Service and maintenance
 
@@ -123,6 +126,9 @@ English names below. Your UI language may differ.
 | `maintenance_interval_time_until_oil_change` | Oil change interval |
 | `oil_level_dipstick_indicator_function` | Oil dipstick indicator |
 | `oil_level_actual_level` | Oil level |
+| `service_maintenances_0_due_in_time_current_value` | Service interval |
+| `service_due_date` | Service due |
+| `service_maintenances_0_due_in_distance_current_value` | Service distance |
 
 ### Tyres
 
@@ -186,6 +192,7 @@ English names below. Your UI language may differ.
 | `charging_reason_trigger` | Charging reason |
 | `charging_scenario` | Charging scenario |
 | `charging_timer_reachability` | Charging timer reachability |
+| `driver_notifications` | Driver notifications |
 | `position_front_left_door_window_lifter` | Front left window position |
 | `position_front_right_door_window_lifter` | Front right window position |
 | `car_captured_time` | Last telemetry |
@@ -230,7 +237,6 @@ English names below. Your UI language may differ.
 | `locked_state_tailgate` | Tailgate lock |
 | `safe_state_tailgate` | Tailgate safe |
 | `locked` | Vehicle locked |
-| `open` | Vehicle open |
 | `window_heating_state_front` | Window heating front |
 | `window_heating_state_rear` | Window heating rear |
 
@@ -240,6 +246,9 @@ English names below. Your UI language may differ.
 |-----------------|--------------|
 | `charging` | Charging |
 | `plug_state` | Charging plug |
+| `plug_states_0_plug_connection_state` | Plug connected |
+| `plug_states_0_lock_state` | Plug locked |
+| `plug_states_0_flap_lock_state` | Charging flap locked |
 | `charge_mode_selection_options_home_storage_charging` | Home storage charging |
 | `charge_mode_selection_options_immediate_charging` | Immediate charging |
 | `charge_mode_selection_options_immediate_discharging` | Immediate discharging |
@@ -253,8 +262,6 @@ English names below. Your UI language may differ.
 | Translation key | English name |
 |-----------------|--------------|
 | `parking_brake` | Parking brake |
-| `parking_light_left` | Parking light left |
-| `parking_light_right` | Parking light right |
 | `parking_lights` | Parking lights |
 
 ### Health and warnings

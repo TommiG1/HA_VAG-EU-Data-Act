@@ -14,29 +14,29 @@ _BY_ENGLISH: dict[str, dict[str, str]] = {
         "it": "Veicolo bloccato",
         "nl": "Voertuig vergrendeld",
     },
-    "Vehicle open": {
-        "de": "Fahrzeug offen",
-        "fr": "Véhicule ouvert",
-        "it": "Veicolo aperto",
-        "nl": "Voertuig open",
-    },
     "Parking brake": {
         "de": "Feststellbremse",
         "fr": "Frein de stationnement",
         "it": "Freno di stazionamento",
         "nl": "Parkeerrem",
     },
-    "Parking light left": {
-        "de": "Standlicht links",
-        "fr": "Feu de position gauche",
-        "it": "Luce di posizione sinistra",
-        "nl": "Stadslicht links",
+    "Plug connected": {
+        "de": "Ladestecker verbunden",
+        "fr": "Prise connectée",
+        "it": "Spina collegata",
+        "nl": "Stekker aangesloten",
     },
-    "Parking light right": {
-        "de": "Standlicht rechts",
-        "fr": "Feu de position droit",
-        "it": "Luce di posizione destra",
-        "nl": "Stadslicht rechts",
+    "Plug locked": {
+        "de": "Ladestecker verriegelt",
+        "fr": "Prise verrouillée",
+        "it": "Spina bloccata",
+        "nl": "Stekker vergrendeld",
+    },
+    "Charging flap locked": {
+        "de": "Ladeklappe verriegelt",
+        "fr": "Trappe de charge verrouillée",
+        "it": "Sportello di ricarica bloccato",
+        "nl": "Laadklep vergrendeld",
     },
     "Parking lights": {
         "de": "Standlichter",
@@ -289,10 +289,10 @@ _BY_ENGLISH: dict[str, dict[str, str]] = {
 # translation_key -> English name (all curated binary sensors)
 _BINARY_KEYS: dict[str, str] = {
     "locked": "Vehicle locked",
-    "open": "Vehicle open",
     "parking_brake": "Parking brake",
-    "parking_light_left": "Parking light left",
-    "parking_light_right": "Parking light right",
+    "plug_states_0_plug_connection_state": "Plug connected",
+    "plug_states_0_lock_state": "Plug locked",
+    "plug_states_0_flap_lock_state": "Charging flap locked",
     "charge_mode_selection_options_immediate_charging": "Immediate charging",
     "charge_mode_selection_options_immediate_discharging": "Immediate discharging",
     "charge_mode_selection_options_timer_charging": "Timer charging",

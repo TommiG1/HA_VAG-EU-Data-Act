@@ -872,6 +872,9 @@ DISTANCE_UNIT_BY_ENUM: dict[str, str] = {
     "RANGE_UNIT_KM": "km",
     "RANGE_UNIT_MILES": "mi",
     "RANGE_UNIT_MI": "mi",
+    # MEB service_maintenances.[n].due_in_distance.unit
+    "UNIT_DISTANCE_KM": "km",
+    "UNIT_DISTANCE_MILES": "mi",
 }
 
 
@@ -1433,6 +1436,9 @@ def curated_translation_key(field_name: str, translation_key: str | None = None)
         return translation_key
     key = field_name.replace(".", "_")
     key = re.sub(r"(?<!^)(?=[A-Z])", "_", key).lower()
+    # MEB array indices ("plug_states.[0].lock_state") keep their digits but
+    # not the brackets; hassfest only allows [a-z0-9-_]+.
+    key = key.replace("[", "").replace("]", "")
     return re.sub(r"_+", "_", key).strip("_")
 
 
@@ -1455,6 +1461,22 @@ def maintenance_due_datetime(days_value, now):
         return None
     midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
     return midnight - timedelta(days=days)
+
+
+def due_in_days_datetime(days_value, now):
+    """Service due date from an MEB "due in N days" countdown.
+
+    MEB ``service_maintenances.[n].due_in_time.current_value`` uses the
+    opposite sign convention of the flat ``maintenance_interval__*`` fields:
+    positive means days *until* the due date, negative means days overdue
+    (#100). Anchored to local midnight like :func:`maintenance_due_datetime`.
+    """
+    try:
+        days = int(days_value)
+    except (TypeError, ValueError):
+        return None
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    return midnight + timedelta(days=days)
 
 
 @dataclass(frozen=True)
@@ -1486,6 +1508,10 @@ def decode_binary_state(
       "string_onoff" - ``"on"`` / ``"off"`` (case-insensitive; PHEV flat fields).
       "plug"   - ``"connected"`` / ``"disconnected"`` (``plug_state``).
       "string_lock" - ``"locked"`` / ``"unlocked"`` (``lock_state``).
+      "plug_connection" - MEB ``PLUG_CONNECTION_STATE_CONNECTED`` /
+                 ``..._DISCONNECTED`` enum labels.
+      "enum_lock" - any MEB ``*_LOCKED`` / ``*_UNLOCKED`` enum label
+                 (``PLUG_LOCK_STATE_*``, ``FLAP_LOCK_STATE_*``).
 
     Plain booleans are returned as-is regardless of ``encoding``. ``invert``
     flips a decoded True/False (a "lock" sensor reads on when *un*locked); it
@@ -1514,6 +1540,20 @@ def decode_binary_state(
             if text == "locked":
                 result = True
             elif text == "unlocked":
+                result = False
+            else:
+                result = None
+        elif encoding == "plug_connection":
+            if text == "plug_connection_state_connected":
+                result = True
+            elif text == "plug_connection_state_disconnected":
+                result = False
+            else:
+                result = None
+        elif encoding == "enum_lock":
+            if text.endswith("_locked"):
+                result = True
+            elif text.endswith("_unlocked"):
                 result = False
             else:
                 result = None
@@ -1862,6 +1902,51 @@ CURATED_SENSORS_DOTTED: tuple[CuratedSensor, ...] = (
         translation_key="window_heating_state",
     ),
     CuratedSensor("bem_level", "BEM level", None, None, None, icon="mdi:information"),
+    # === Plug / climate / service states from MEB continuous data (#100) ===
+    CuratedSensor(
+        "plug_states.[0].infrastructure_state",
+        "Charger infrastructure",
+        icon="mdi:ev-station",
+        translation_key="infrastructure_state",
+    ),
+    CuratedSensor(
+        "climatisation_state",
+        "Climatisation",
+        icon="mdi:air-conditioner",
+        translation_key="climatisation_state",
+    ),
+    # MEB due_in_* countdowns are positive when due in the future, the
+    # opposite sign of the flat maintenance_interval__* fields. The raw day
+    # counter stays disabled in favour of the derived due-date timestamp.
+    CuratedSensor(
+        "service_maintenances.[0].due_in_time.current_value",
+        "Service interval",
+        None,
+        "d",
+        "measurement",
+        icon="mdi:calendar-clock",
+        suggested_display_precision=0,
+        enabled_by_default=False,
+    ),
+    CuratedSensor(
+        "service_maintenances.[0].due_in_time.current_value.due_in_date",
+        "Service due",
+        "timestamp",
+        translation_key="service_due_date",
+        icon="mdi:car-wrench",
+    ),
+    CuratedSensor(
+        "service_maintenances.[0].due_in_distance.current_value",
+        "Service distance",
+        "distance",
+        "km",
+        "measurement",
+        icon="mdi:car-wrench",
+        unit_field="service_maintenances.[0].due_in_distance.unit",
+        unit_resolver="distance",
+        suggested_display_precision=0,
+        enabled_by_default=False,
+    ),
     # === Taigo / ICE fields (flat names that appear in dotted-format datasets) ===
     # Keep the signed inspection distance (no abs) — same convention as
     # maintenance_interval_distance_until_inspection on flat datasets.
@@ -1895,13 +1980,10 @@ CURATED_SENSORS_DOTTED: tuple[CuratedSensor, ...] = (
 CURATED_BINARY_DOTTED: tuple[CuratedBinary, ...] = (
     # === General Lock State ===
     CuratedBinary("locked", "Vehicle locked", "lock", invert=True, icon="mdi:car-key"),
-    CuratedBinary(
-        "open",
-        "Vehicle open",
-        "door",
-        icon="mdi:car-door-open",
-        encoding="onoff",
-    ),
+    # No "open"/"parking_light_*" here on purpose (#100): MEB dotted datasets
+    # deliver these as string booleans stuck on "true" (all doors and windows
+    # "open", both parking lights "on", even locked and parked), so the
+    # semantics are unclear and the entities would be permanently on.
     # ID.x datasets carry a flat-named parking_brake field even though most of
     # their fields are dotted, so it belongs in the dotted group too.
     CuratedBinary(
@@ -1911,12 +1993,31 @@ CURATED_BINARY_DOTTED: tuple[CuratedBinary, ...] = (
         icon="mdi:car-brake-parking",
         encoding="onoff",
     ),
-    # === Parking Lights ===
+    # === Plug States (MEB continuous data, #100) ===
     CuratedBinary(
-        "parking_light_left", "Parking light left", "light", icon="mdi:car-parking-lights"
+        "plug_states.[0].plug_connection_state",
+        "Plug connected",
+        "plug",
+        icon="mdi:power-plug",
+        encoding="plug_connection",
     ),
     CuratedBinary(
-        "parking_light_right", "Parking light right", "light", icon="mdi:car-parking-lights"
+        "plug_states.[0].lock_state",
+        "Plug locked",
+        "lock",
+        invert=True,
+        icon="mdi:ev-plug-type2",
+        encoding="enum_lock",
+    ),
+    # Absent on some MEB cars (e.g. Cupra Born); discovery only creates the
+    # entity when the field actually decodes.
+    CuratedBinary(
+        "plug_states.[0].flap_lock_state",
+        "Charging flap locked",
+        "lock",
+        invert=True,
+        icon="mdi:ev-station",
+        encoding="enum_lock",
     ),
     # === Charge Mode Options ===
     CuratedBinary(
@@ -2837,10 +2938,60 @@ CURATED_FIELDS: frozenset[str] = frozenset(
 )
 
 
+DRIVER_NOTIFICATIONS_PREFIX = "aggregated_driver_notifications."
+
+_DRIVER_NOTIFICATION_RE = re.compile(
+    r"^aggregated_driver_notifications\.\[(\d+)\]\."
+    r"(notification_id|timestamp|is_history_notification)$"
+)
+# Empty notification slots carry the protobuf zero timestamp.
+_EPOCH_TIMESTAMP_PREFIX = "2000-01-01"
+
+
+def is_driver_notification_field(field_name: str) -> bool:
+    """True for indexed ``aggregated_driver_notifications.[n]`` triples (#100).
+
+    Covered by the synthetic driver-notifications sensor, so they count as
+    neither uncurated nor raw diagnostics.
+    """
+    return field_name.startswith(DRIVER_NOTIFICATIONS_PREFIX)
+
+
+def driver_notifications(points: dict[str, DataPoint]) -> list[dict]:
+    """Collect ``aggregated_driver_notifications.[n]`` entries, sorted by index.
+
+    Each entry: ``id`` (portal notification id), ``timestamp`` (ISO string or
+    ``None`` for the empty-slot epoch sentinel), ``is_history`` (bool).
+    """
+    grouped: dict[int, dict] = {}
+    for dp in points.values():
+        match = _DRIVER_NOTIFICATION_RE.match(dp.field_name)
+        if match is None:
+            continue
+        index, prop = int(match.group(1)), match.group(2)
+        entry = grouped.setdefault(
+            index, {"id": None, "timestamp": None, "is_history": None}
+        )
+        if prop == "notification_id":
+            entry["id"] = None if dp.value is None else str(dp.value)
+        elif prop == "timestamp":
+            raw = str(dp.raw_value).strip()
+            entry["timestamp"] = (
+                None if not raw or raw.startswith(_EPOCH_TIMESTAMP_PREFIX) else raw
+            )
+        elif prop == "is_history_notification":
+            entry["is_history"] = dp.value is True
+    return [grouped[index] for index in sorted(grouped)]
+
+
 def field_coverage(points: dict[str, DataPoint]) -> dict[str, object]:
     """Summarise which dataset fields are curated vs exposed only as raw diagnostics."""
     present = {dp.field_name for dp in points.values()}
-    omitted = {f for f in present if is_raw_metadata_field(f)}
+    omitted = {
+        f
+        for f in present
+        if is_raw_metadata_field(f) or is_driver_notification_field(f)
+    }
     curated = sorted(present & CURATED_FIELDS)
     uncurated = sorted(present - CURATED_FIELDS - omitted)
     return {

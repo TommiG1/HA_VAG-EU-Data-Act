@@ -537,3 +537,144 @@ def test_range_unit_enums_resolve() -> None:
 
     assert resolve_distance_unit("RANGE_UNIT_KM") == "km"
     assert resolve_distance_unit("RANGE_UNIT_MILES") == "mi"
+
+
+def test_meb_service_due_in_date_sensor(hass) -> None:
+    """#100: MEB due_in_time countdown is positive until the due date."""
+    curated = next(
+        s
+        for s in CURATED_SENSORS_DOTTED
+        if s.field_name
+        == "service_maintenances.[0].due_in_time.current_value.due_in_date"
+    )
+    payload = {
+        "vin": VIN,
+        "user_id": "u",
+        "Data": [
+            {
+                "key": "k1",
+                "dataFieldName": "service_maintenances.[0].due_in_time.current_value",
+                "value": "695",
+            },
+        ],
+    }
+    _entry, coordinator = _entry_and_coordinator(hass, payload)
+    entity = sensor.EudaCuratedSensor(coordinator, curated)
+    value = entity.native_value
+    assert isinstance(value, datetime)
+    assert abs((value - datetime.now(value.tzinfo)) - timedelta(days=695)) < timedelta(
+        days=2
+    )
+    # uint16 max sentinel (seen as 65535 on due_in_distance) means no reading.
+    coordinator.data = Dataset.from_json(
+        {
+            "vin": VIN,
+            "Data": [
+                {
+                    "key": "k1",
+                    "dataFieldName": "service_maintenances.[0].due_in_time.current_value",
+                    "value": "65535",
+                }
+            ],
+        }
+    ).points
+    fresh = sensor.EudaCuratedSensor(coordinator, curated)
+    assert fresh.native_value is None
+
+
+async def test_driver_notifications_sensor(hass) -> None:
+    """#100: synthetic sensor counts active driver notifications."""
+    payload = {
+        "vin": VIN,
+        "user_id": "u",
+        "Data": [
+            {
+                "key": "n0-id",
+                "dataFieldName": "aggregated_driver_notifications.[0].notification_id",
+                "value": "41992",
+            },
+            {
+                "key": "n0-ts",
+                "dataFieldName": "aggregated_driver_notifications.[0].timestamp",
+                "value": "2000-01-01T00:00:00Z",
+            },
+            {
+                "key": "n0-hist",
+                "dataFieldName": "aggregated_driver_notifications.[0].is_history_notification",
+                "value": "true",
+            },
+            {
+                "key": "n1-id",
+                "dataFieldName": "aggregated_driver_notifications.[1].notification_id",
+                "value": "57145",
+            },
+            {
+                "key": "n1-ts",
+                "dataFieldName": "aggregated_driver_notifications.[1].timestamp",
+                "value": "2025-12-04T08:57:31Z",
+            },
+            {
+                "key": "n1-hist",
+                "dataFieldName": "aggregated_driver_notifications.[1].is_history_notification",
+                "value": "false",
+            },
+        ],
+    }
+    entry, coordinator = _entry_and_coordinator(hass, payload)
+    entities: list = []
+    await sensor.async_setup_entry(hass, entry, entities.extend)
+    notif = next(
+        e for e in entities if isinstance(e, sensor.EudaDriverNotificationsSensor)
+    )
+    assert notif.native_value == 1
+    assert notif.extra_state_attributes == {
+        "notifications": [
+            {"id": "41992", "timestamp": None, "is_history": True},
+            {
+                "id": "57145",
+                "timestamp": "2025-12-04T08:57:31Z",
+                "is_history": False,
+            },
+        ]
+    }
+    # The indexed triples must not spawn raw diagnostic sensors (#100).
+    assert not [
+        e
+        for e in entities
+        if isinstance(e, sensor.EudaRawSensor)
+        and "aggregated_driver_notifications" in (getattr(e, "_attr_name", "") or "")
+    ]
+
+
+async def test_meb_plug_binary_sensors(hass) -> None:
+    """#100: MEB plug state enums decode into binary sensors."""
+    payload = {
+        "vin": VIN,
+        "user_id": "u",
+        "Data": [
+            {
+                "key": "p1",
+                "dataFieldName": "plug_states.[0].plug_connection_state",
+                "value": "PLUG_CONNECTION_STATE_DISCONNECTED",
+            },
+            {
+                "key": "p2",
+                "dataFieldName": "plug_states.[0].lock_state",
+                "value": "PLUG_LOCK_STATE_UNLOCKED",
+            },
+            {
+                "key": "p3",
+                "dataFieldName": "plug_states.[0].infrastructure_state",
+                "value": "INFRASTRUCTURE_STATE_UNAVAILABLE",
+            },
+        ],
+    }
+    entry, coordinator = _entry_and_coordinator(hass, payload)
+    entities: list = []
+    await binary_sensor.async_setup_entry(hass, entry, entities.extend)
+    by_field = {e._curated.field_name: e for e in entities if hasattr(e, "_curated")}
+    assert by_field["plug_states.[0].plug_connection_state"].is_on is False
+    # lock device class: on means unlocked, so an unlocked plug reads on.
+    assert by_field["plug_states.[0].lock_state"].is_on is True
+    # flap_lock_state is absent from the payload, so no entity is created.
+    assert "plug_states.[0].flap_lock_state" not in by_field

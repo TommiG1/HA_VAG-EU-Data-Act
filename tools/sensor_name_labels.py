@@ -470,6 +470,42 @@ _BY_ENGLISH: dict[str, dict[str, str]] = {
         "it": "Campi non curati",
         "nl": "Niet-gecureerde velden",
     },
+    "Service interval": {
+        "de": "Serviceintervall",
+        "fr": "Intervalle d'entretien",
+        "it": "Intervallo di manutenzione",
+        "nl": "Serviceinterval",
+    },
+    "Service due": {
+        "de": "Service fällig",
+        "fr": "Entretien prévu",
+        "it": "Manutenzione prevista",
+        "nl": "Service vereist",
+    },
+    "Service distance": {
+        "de": "Service-Reststrecke",
+        "fr": "Distance avant entretien",
+        "it": "Distanza alla manutenzione",
+        "nl": "Resterende afstand tot service",
+    },
+    "Driver notifications": {
+        "de": "Fahrerbenachrichtigungen",
+        "fr": "Notifications du conducteur",
+        "it": "Notifiche del conducente",
+        "nl": "Bestuurdersmeldingen",
+    },
+    "Charger infrastructure": {
+        "de": "Ladeinfrastruktur",
+        "fr": "Infrastructure de charge",
+        "it": "Infrastruttura di ricarica",
+        "nl": "Laadinfrastructuur",
+    },
+    "Climatisation": {
+        "de": "Klimatisierung",
+        "fr": "Climatisation",
+        "it": "Climatizzazione",
+        "nl": "Klimaatregeling",
+    },
 }
 
 # translation_key -> English name (all curated sensors)
@@ -562,6 +598,11 @@ _SENSOR_KEYS: dict[str, str] = {
     "days_until_subscription_expires": "Days until subscription expires",
     "minutes_since_last_snapshot": "Minutes since last snapshot",
     "uncurated_fields_count": "Uncurated fields",
+    "service_maintenances_0_due_in_time_current_value": "Service interval",
+    "service_due_date": "Service due",
+    "service_maintenances_0_due_in_distance_current_value": "Service distance",
+    "driver_notifications": "Driver notifications",
+    "battery_state_report_cruising_ranges_0_range": "Electric range",
 }
 
 

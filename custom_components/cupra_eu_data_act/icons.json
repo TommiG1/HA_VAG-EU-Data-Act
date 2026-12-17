@@ -404,9 +404,6 @@
       "locked_state_tailgate": {
         "default": "mdi:car-door-lock"
       },
-      "open": {
-        "default": "mdi:car-door-open"
-      },
       "open_state_front_engine_bonnet": {
         "default": "mdi:car-door"
       },
@@ -427,12 +424,6 @@
       },
       "parking_brake": {
         "default": "mdi:car-brake-parking"
-      },
-      "parking_light_left": {
-        "default": "mdi:car-parking-lights"
-      },
-      "parking_light_right": {
-        "default": "mdi:car-parking-lights"
       },
       "parking_lights": {
         "default": "mdi:car-parking-lights"
