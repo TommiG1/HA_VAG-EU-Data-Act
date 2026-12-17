@@ -44,7 +44,11 @@ def raw_unique_id(vin: str, key: str) -> str:
 # --- Portal / OIDC endpoints ---------------------------------------------
 BASE_URL = "https://eu-data-act.vwgroup-datahub.com"
 IDENTITY_BASE = "https://identity.vwgroup.io"
+# VW moves brands from the classic IdP to the group IdP one at a time (#98).
+IDENTITY_HOSTS = frozenset({"identity.vwgroup.io", "group.identity.vwgroup.io"})
 CALLBACK_LOGIN_PATH = "/services/callbacklogin"
+# Portal servlet behind the login button; answers HTTP 500 without a Referer.
+AUTH_START_PATH = "/services/redirect/authentication"
 
 OIDC_AUTHORIZE_URL = IDENTITY_BASE + "/oidc/v1/authorize"
 OIDC_SCOPE = "openid cars profile"

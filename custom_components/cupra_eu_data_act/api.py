@@ -14,9 +14,10 @@ import aiohttp
 
 from .brands import BrandConfig
 from .const import (
+    AUTH_START_PATH,
     BASE_URL,
     CALLBACK_LOGIN_PATH,
-    IDENTITY_BASE,
+    IDENTITY_HOSTS,
     DEFAULT_COUNTRY,
     DEFAULT_LANGUAGE,
     DOWNLOAD_PATH,
@@ -214,8 +215,8 @@ def _login_error(html: str) -> str | None:
 def _is_auth0_login(url: str, fields: dict[str, str]) -> bool:
     """Return whether the IdP served Auth0 Universal Login (``/u/login``).
 
-    CUPRA/SEAT currently land here; other brands still use the classic
-    signin-service pages with ``hmac`` / ``_csrf`` / ``relayState``.
+    CUPRA/SEAT and brands on the group IdP land here; others still use the
+    classic signin-service pages with ``hmac`` / ``_csrf`` / ``relayState``.
     """
     if "/u/login" in urlparse(url).path:
         return True
@@ -274,7 +275,7 @@ def _marketing_consent_callback(url: str) -> str | None:
             "consent page without a continuation URL"
         )
     target = urlparse(urljoin(url, raw))
-    allowed = {urlparse(BASE_URL).netloc, urlparse(IDENTITY_BASE).netloc}
+    allowed = {urlparse(BASE_URL).netloc, *IDENTITY_HOSTS}
     if target.scheme != "https" or target.netloc not in allowed:
         raise AuthError(
             "Login interrupted: the marketing consent page has an unexpected "
@@ -302,7 +303,7 @@ def _marketing_consent_v2_skip(
         return None
     if path.endswith("/skip") or path.endswith("/accept"):
         return None
-    if parsed.scheme != "https" or parsed.netloc != urlparse(IDENTITY_BASE).netloc:
+    if parsed.scheme != "https" or parsed.netloc not in IDENTITY_HOSTS:
         raise AuthError(
             "Login interrupted: the marketing consent page has an unexpected host"
         )
@@ -343,6 +344,24 @@ def _is_portal_callback(url: str) -> bool:
         parsed.netloc == urlparse(BASE_URL).netloc
         and parsed.path.startswith(CALLBACK_LOGIN_PATH)
     )
+
+
+def _authorize_url_from_redirect(location: str) -> str | None:
+    """Return the IdP authorize URL from the portal's login start redirect.
+
+    The servlet points at ``redirect.html?redirect=<authorize URL>``, a page
+    that only forwards via JavaScript. A direct redirect to the IdP is
+    accepted too. Anything not on a known https IdP host is rejected.
+    """
+    parsed = urlparse(location)
+    target = location
+    if parsed.netloc == urlparse(BASE_URL).netloc:
+        target = parse_qs(parsed.query).get("redirect", [""])[0]
+    t = urlparse(target)
+    if t.scheme != "https" or t.netloc not in IDENTITY_HOSTS:
+        _LOGGER.debug("login step1: unexpected portal login redirect %s", location)
+        return None
+    return target
 
 
 def _passed_portal_callback(resp) -> bool:
@@ -481,12 +500,36 @@ class EudaApiClient:
             raise ApiError(f"Network error during login: {err}") from err
         self._logged_in = True
 
+    async def _portal_authorize_url(self) -> str | None:
+        """Ask the portal for the brand's authorize URL, like its login button.
+
+        The portal decides per brand which IdP to use and sets the
+        ``login_nonce`` cookie that its callback checks (#98). Returns None
+        when the servlet does not answer with a usable redirect.
+        """
+        query = urlencode({"brand": self._brand.oidc_state_key, "method": "login"})
+        referer = f"{BASE_URL}/{self._country}/{self._language}/login.html"
+        async with await self._get(
+            f"{BASE_URL}{AUTH_START_PATH}?{query}",
+            headers=self._auth_headers(referer),
+            allow_redirects=False,
+        ) as resp:
+            status = resp.status
+            location = resp.headers.get("Location")
+        if status not in _LOGIN_REDIRECT_STATUSES or not location:
+            _LOGGER.debug("login step1: portal login start returned HTTP %s", status)
+            return None
+        return _authorize_url_from_redirect(urljoin(BASE_URL, location))
+
     async def _do_login(self) -> None:
-        # 1. Start the OIDC flow directly at the identity provider. We build the
-        #    authorize URL ourselves because the portal's
-        #    /services/redirect/authentication servlet returns HTTP 500 for
-        #    non-browser clients.
-        authorize_url = self._authorize_url()
+        # 1. Start the OIDC flow the way the portal's login button does. If the
+        #    portal servlet fails, build the classic authorize URL ourselves.
+        authorize_url = await self._portal_authorize_url()
+        if authorize_url is None:
+            _LOGGER.warning(
+                "Portal login start failed; falling back to the classic identity URL"
+            )
+            authorize_url = self._authorize_url()
         _LOGGER.debug("login step1: authorize url = %s", authorize_url)
         async with await self._get(
             authorize_url,
@@ -616,9 +659,12 @@ class EudaApiClient:
             token_cookie = resp.cookies.get("access_token")
             token = getattr(token_cookie, "value", token_cookie)
             if not token:
-                raise AuthError(
+                # The IdP already accepted the credentials, so this is a flow
+                # mismatch (e.g. missing login_nonce), not a reason for reauth.
+                raise ApiError(
                     "Login callback did not establish a session "
-                    "(access_token cookie missing)"
+                    "(access_token cookie missing)",
+                    status=503,
                 )
             _LOGGER.debug("login step4: access token cookie received")
             return

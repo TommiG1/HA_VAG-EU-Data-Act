@@ -245,10 +245,13 @@ async def main() -> int:
         print("  [FAIL] finish_login should reject callback without access_token")
         failures.append("callback missing access_token")
     except api.AuthError as err:
-        missing_token = "access_token" in str(err)
+        print(f"  [FAIL] callback missing access_token must not trigger reauth: {err}")
+        failures.append("callback missing access_token")
+    except api.ApiError as err:
+        missing_token = "access_token" in str(err) and err.status == 503
         print(
             f"  [{'PASS' if missing_token else 'FAIL'}] "
-            f"callback missing access_token: {err}"
+            f"callback missing access_token is transient: {err}"
         )
         if not missing_token:
             failures.append("callback missing access_token")
@@ -633,6 +636,47 @@ async def main() -> int:
         print(f"  [FAIL] unexpected marketing v2 endless: {type(err).__name__}: {err}")
         failures.append("finish_login marketing v2 endless")
 
+    print("portal login start (#98):")
+    group_authorize = (
+        "https://group.identity.vwgroup.io/authorize?client_id=c%40apps"
+        "&state=de__de__AUDI&nonce=n0nce"
+    )
+    redirect_page = (
+        f"{portal}/content/euda/de/de/redirect.html?redirect="
+        "https%3A%2F%2Fgroup.identity.vwgroup.io%2Fauthorize%3Fclient_id%3Dc%2540apps"
+        "%26state%3Dde__de__AUDI%26nonce%3Dn0nce"
+    )
+    for label, location, expected in (
+        ("redirect.html unwrapped", redirect_page, group_authorize),
+        (
+            "direct classic IdP accepted",
+            "https://identity.vwgroup.io/oidc/v1/authorize?state=x",
+            "https://identity.vwgroup.io/oidc/v1/authorize?state=x",
+        ),
+        ("foreign host rejected", f"{portal}/x/redirect.html?redirect=https%3A%2F%2Fevil.test%2F", None),
+        ("plain http rejected", "http://group.identity.vwgroup.io/authorize", None),
+        ("redirect.html without target", f"{portal}/x/redirect.html", None),
+    ):
+        got = api._authorize_url_from_redirect(location)
+        ok = got == expected
+        print(f"  [{'PASS' if ok else 'FAIL'}] {label}: {got!r}")
+        if not ok:
+            failures.append(f"authorize redirect: {label}")
+
+    group_consent = api._marketing_consent_v2_skip(
+        "https://group.identity.vwgroup.io/v2/login/ui/marketing-consent?relayState=r&state=s"
+    )
+    ok = group_consent is not None and group_consent[0].startswith("https://group.identity.vwgroup.io/")
+    print(f"  [{'PASS' if ok else 'FAIL'}] consent skip on group IdP host: {group_consent!r}")
+    if not ok:
+        failures.append("consent on group IdP")
+    try:
+        api._marketing_consent_v2_skip("https://evil.test/v2/login/ui/marketing-consent?relayState=r&state=s")
+        print("  [FAIL] consent page on foreign host must be rejected")
+        failures.append("consent foreign host")
+    except api.AuthError:
+        print("  [PASS] consent page on foreign host rejected")
+
     auth0_login_url = (
         "https://identity.vwgroup.io/u/login?state=hKFo2SBteststatevalue"
     )
@@ -656,14 +700,23 @@ async def main() -> int:
         headers={"Location": f"{portal}/content/euda/de/de/user.html"},
         cookies={"access_token": "token"},
     )
-    auth0_session = _FakeSession([auth0_authorize, auth0_post, auth0_callback])
+    portal_start = _FakeResponse(
+        302,
+        url=f"{portal}{const.AUTH_START_PATH}?brand=CUPRA&method=login",
+        headers={"Location": redirect_page},
+    )
+    auth0_session = _FakeSession([portal_start, auth0_authorize, auth0_post, auth0_callback])
     auth0_client = _client(api, auth0_session, brand, logged_in=False)
     try:
         await auth0_client.async_login()
-        post_req = auth0_session.requests[1]
+        start_req, authorize_req, post_req = auth0_session.requests[:3]
         posted = post_req[2]["data"]
         auth0_ok = (
-            post_req[0] == "POST"
+            start_req[1][0].startswith(f"{portal}{const.AUTH_START_PATH}?brand=CUPRA&")
+            and start_req[2]["headers"]["Referer"] == f"{portal}/de/de/login.html"
+            and start_req[2]["allow_redirects"] is False
+            and authorize_req[1][0] == group_authorize
+            and post_req[0] == "POST"
             and post_req[1][0] == auth0_login_url
             and posted.get("username") == "test@example.com"
             and posted.get("password") == "secret"
@@ -671,12 +724,34 @@ async def main() -> int:
             and posted.get("action") == "default"
             and auth0_client._logged_in is True
         )
-        print(f"  [{'PASS' if auth0_ok else 'FAIL'}] Auth0 /u/login single-step login")
+        print(f"  [{'PASS' if auth0_ok else 'FAIL'}] portal start -> Auth0 /u/login single-step login")
         if not auth0_ok:
             failures.append("auth0 login")
     except Exception as err:  # noqa: BLE001
         print(f"  [FAIL] Auth0 login: {type(err).__name__}: {err}")
         failures.append("auth0 login")
+
+    # Servlet broken again: fall back to the self-built classic authorize URL.
+    fallback_session = _FakeSession([
+        _FakeResponse(500, url=f"{portal}{const.AUTH_START_PATH}"),
+        _FakeResponse(200, body=auth0_html, url=auth0_login_url),
+        _FakeResponse(302, url=auth0_login_url, headers={"Location": f"{portal}/services/callbacklogin?code=a"}),
+        _FakeResponse(302, url=f"{portal}/services/callbacklogin?code=a", cookies={"access_token": "t"}),
+    ])
+    fallback_client = _client(api, fallback_session, brand, logged_in=False)
+    try:
+        await fallback_client.async_login()
+        authorize_req = fallback_session.requests[1][1][0]
+        fb_ok = (
+            authorize_req.startswith(const.OIDC_AUTHORIZE_URL + "?")
+            and fallback_client._logged_in is True
+        )
+        print(f"  [{'PASS' if fb_ok else 'FAIL'}] portal start HTTP 500 -> classic authorize URL")
+        if not fb_ok:
+            failures.append("portal start fallback")
+    except Exception as err:  # noqa: BLE001
+        print(f"  [FAIL] portal start fallback: {type(err).__name__}: {err}")
+        failures.append("portal start fallback")
 
     auth0_bad = _FakeResponse(
         400,

@@ -1,5 +1,44 @@
 # Release notes
 
+## v0.6.55-beta.8 — Login works again for Audi, Škoda and Bentley (#98)
+
+### Summary
+
+Since 17 December VW Group is moving brands to a new identity service
+(`group.identity.vwgroup.io`). Audi, Škoda and Bentley are already there,
+the other brands may follow. The portal now starts their login with an extra
+`nonce` and checks it in its callback. The integration built the login URL
+itself for the old service, so the password was accepted but the portal never
+created a session. Home Assistant then asked for reauth with "Invalid email or
+password", even though the credentials were fine. A running session hid the
+change until the next restart.
+
+### Changes
+
+- The login now starts exactly like the login button on the portal. The portal
+  decides which identity service each brand uses, so later moves of other
+  brands are picked up without an update.
+- If the portal cannot start the login, the integration falls back to the
+  previous login URL.
+- Consent pages are also skipped on the new identity service.
+- When the password was accepted but the portal still creates no session, the
+  integration keeps the previous data and retries instead of asking for your
+  password again.
+
+### Tests
+
+- Portal login start, unwrapping of the portal's redirect page, rejection of
+  unknown hosts and the fallback are covered by mocked tests.
+- Checked live for all seven brands up to the sign-in form, and a full login
+  with a Cupra account.
+
+### How to try
+
+HACS: enable **Show beta versions**, update to `0.6.55-beta.8`, restart Home
+Assistant. If an Audi, Škoda or Bentley entry is waiting for reauth, enter the
+same credentials again or simply restart after updating. Feedback in #98 is
+very welcome, especially from Audi, Škoda and Bentley owners.
+
 ## v0.6.55-beta.7 — Login gets past several consent pages in a row (#96)
 
 ### Summary
