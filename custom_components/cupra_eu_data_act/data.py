@@ -868,6 +868,10 @@ DISTANCE_UNIT_BY_ENUM: dict[str, str] = {
     "KILOMETERS": "km",
     "KILOMETRE": "km",
     "KILOMETRES": "km",
+    # MEB battery_state_report.cruising_ranges.[n].unit
+    "RANGE_UNIT_KM": "km",
+    "RANGE_UNIT_MILES": "mi",
+    "RANGE_UNIT_MI": "mi",
 }
 
 
@@ -1661,6 +1665,20 @@ CURATED_SENSORS_DOTTED: tuple[CuratedSensor, ...] = (
         "measurement",
         icon="mdi:map-marker-distance",
         unit_field="range.unit",
+        unit_resolver="distance",
+        suggested_display_precision=0,
+    ),
+    # ID.x/MEB continuous data carries the car's own electric range in
+    # battery_state_report.cruising_ranges.[0] (engine_type ELECTRIC), with the
+    # unit as a RANGE_UNIT_* enum next to it. Seen on a 2021 VW ID.3.
+    CuratedSensor(
+        "battery_state_report.cruising_ranges.[0].range",
+        "Electric range",
+        "distance",
+        "km",
+        "measurement",
+        icon="mdi:map-marker-distance",
+        unit_field="battery_state_report.cruising_ranges.[0].unit",
         unit_resolver="distance",
         suggested_display_precision=0,
     ),

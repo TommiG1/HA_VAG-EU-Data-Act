@@ -504,3 +504,36 @@ async def test_binary_sensor_missing_and_derived_attribute_paths(hass) -> None:
         if getattr(getattr(e, "_curated", None), "field_name", None) == "charging"
     )
     assert derived.extra_state_attributes == {}
+
+
+def test_meb_cruising_range_sensor(hass) -> None:
+    """ID.x/MEB: electric range from battery_state_report.cruising_ranges.[0]."""
+    curated = next(
+        s
+        for s in CURATED_SENSORS_DOTTED
+        if s.field_name == "battery_state_report.cruising_ranges.[0].range"
+    )
+    payload = {
+        "vin": VIN,
+        "user_id": "u",
+        "Data": [
+            {"key": "k1", "dataFieldName": "battery_state_report.cruising_ranges.[0].range",
+             "value": "242"},
+            {"key": "k2", "dataFieldName": "battery_state_report.cruising_ranges.[0].unit",
+             "value": "RANGE_UNIT_KM"},
+            {"key": "k3",
+             "dataFieldName": "battery_state_report.cruising_ranges.[0].engine_type",
+             "value": "ENGINE_TYPE_TYPE_IS_ELECTRIC"},
+        ],
+    }
+    _entry, coordinator = _entry_and_coordinator(hass, payload)
+    entity = sensor.EudaCuratedSensor(coordinator, curated)
+    assert entity.native_value == 242
+    assert entity.native_unit_of_measurement == "km"
+
+
+def test_range_unit_enums_resolve() -> None:
+    from custom_components.cupra_eu_data_act.data import resolve_distance_unit
+
+    assert resolve_distance_unit("RANGE_UNIT_KM") == "km"
+    assert resolve_distance_unit("RANGE_UNIT_MILES") == "mi"
